@@ -26,10 +26,17 @@ static uint8_t charPattern(char c)
 
 void Display::begin()
 {
-  pinModeFast(DISP_PIN_DATA, OUTPUT);
+  #ifdef HC165_CLK_SHARED
+    //shared bus (D21 = HC03 leg 11): release it high via pull-up,
+    //shiftWord() takes OUTPUT only during frames
+    digitalWriteFast(DISP_PIN_DATA, 1);
+    pinModeFast(DISP_PIN_DATA, INPUT_PULLUP);
+  #else
+    pinModeFast(DISP_PIN_DATA, OUTPUT);
+    digitalWriteFast(DISP_PIN_DATA, 0);
+  #endif
   pinModeFast(DISP_PIN_CLK, OUTPUT);
   pinModeFast(DISP_PIN_STB, OUTPUT);
-  digitalWriteFast(DISP_PIN_DATA, 0);
   digitalWriteFast(DISP_PIN_CLK, 0);
   digitalWriteFast(DISP_PIN_STB, 1);
 
@@ -226,6 +233,14 @@ void Display::shiftWord(uint32_t highBits)
 {
   digitalWriteFast(DISP_PIN_STB, 0); //latches update on the rising edge at the end
 
+  #ifdef HC165_CLK_SHARED
+    //factory wheel: display DATA shares the button data bus (D21, HC03
+    //leg 11). PL is LOW at this point (set by readButtons), gate4 is
+    //released, so we can drive the bus; take over the pin as OUTPUT
+    digitalWriteFast(DISP_PIN_DATA, 1);      //high = all outputs inactive
+    pinModeFast(DISP_PIN_DATA, OUTPUT);
+  #endif
+
   //20 bits, MSB first (bit 19 leaves first and ends up at the farthest
   //output P20, bit 0 stays at P1); the factory script drives DATA
   //inverted, keep that convention: line LOW -> chip output HIGH.
@@ -240,6 +255,12 @@ void Display::shiftWord(uint32_t highBits)
   }
 
   digitalWriteFast(DISP_PIN_STB, 1);
+
+  #ifdef HC165_CLK_SHARED
+    //release the bus for the next button scan (pull-up keeps it high)
+    digitalWriteFast(DISP_PIN_DATA, 1);
+    pinModeFast(DISP_PIN_DATA, INPUT_PULLUP);
+  #endif
 }
 
 #endif

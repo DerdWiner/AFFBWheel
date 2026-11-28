@@ -948,15 +948,17 @@ void readButtons()
 #if BUTTONS_TYPE == BT_74HC165
 
   #ifdef HC165_CLK_SHARED
-    //factory wheel via the onboard HC03 (see config.h): holding display
-    //DATA low releases gate4's output on the SH/LD net, so the parallel
-    //load line is entirely ours; button bits come back on DATA1 from HC03
-    //leg 11 (4Y = NOT(QH1), active-LOW = pressed), clocked together with
-    //the display on the shared CLK. The 16 clocks shift zeros through the
-    //NJU, harmless: display.step() latches a full fresh frame right after
-    digitalWriteFast(DISP_PIN_DATA, 0);
+    //factory wheel via the onboard HC03 (see config.h and wiring map v7):
+    //one shared bus = HC03 leg 11 (gate4 open-drain output) = NJU DATA =
+    //D21. Button frames run with PL HIGH: the gate passes NOT(QH1), so
+    //LOW = pressed, exactly what the stock scan expects. Display frames
+    //run with PL LOW: the gate is released (its 4B is 0), the Arduino
+    //owns the bus, and the idle-loaded 165s keep their gates closed even
+    //while buttons are held. Between scans PL stays LOW: the 165s keep
+    //the buttons loaded, their QH1=1 then keeps the gate off for free.
+    pinModeFast(HC165_PIN_DATA1, INPUT_PULLUP); //bus released, pull-up holds it high
 
-    digitalWriteFast(HC165_PIN_PL,1);  //shift mode: loads, then shifts
+    digitalWriteFast(HC165_PIN_PL,1);  //shift mode: 165s loaded, now shifting
 
     i=0x80;
     do
@@ -979,7 +981,7 @@ void readButtons()
 
     } while(i>>=1);
 
-    digitalWriteFast(HC165_PIN_PL,0);  //hold loaded state between scans
+    digitalWriteFast(HC165_PIN_PL,0);  //idle: keep the 165s loaded, gate off
 
   #else
 

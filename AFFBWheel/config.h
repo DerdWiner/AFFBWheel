@@ -228,34 +228,39 @@
 //Details and runtime probing: see display.h.
 #define DISPLAY_NJU3718
 
-#define DISP_PIN_DATA  4    //to DATA of the chip (NJU pin 15; also gate4 4A net)
-#define DISP_PIN_CLK   5    //to CLK (via the factory 74HC03 inverter, gate3 input)
-#define DISP_PIN_STB   6    //to STB
-//#define DISP_PIN_CLR  8   //to CLR; uncomment only if CLR is actually wired
+#define DISP_PIN_CLK   5    //shared clock wire: HC03:9 (gate3 in) -> CLK of NJU + both 165s
+#define DISP_PIN_STB   6    //to STB (NJU 17) via ribbon contact 6
+//#define DISP_PIN_CLR  8   //to CLR; CLR is at VCC on the wheel board - do not wire
 
+//factory wheel (wiring map v7): the HC03 chip on the wheel board exposes
+//a native 74HC165 interface AND the display DATA on the same line
+//  DATA  = HC03 leg 11 (gate4 4Y, OPEN-DRAIN output) = NJU3718:15 = ribbon
+//          "DATA1" = HC165_PIN_DATA1: the SAME wire and pin read buttons
+//          and write display frames (replaces DISP_PIN_DATA entirely)
+//  SCK   -> HC03 leg 9 (gate3 input; 3B=VCC => inverter; 3Y(8) drives the
+//          shared CLK of the NJU and both 165s; DISP_PIN_CLK is that wire)
+//  PL    -> HC03 leg 13 (gate4 4B input AND SH/LD of both 165s; the PIC
+//          RA5 wire, PIC removed; low = load buttons, high = shift)
+//gate4: 12(4A)=QH1 (165 #1 leg 9), 13(4B)=PL net, 11(4Y)=NOT(4A*4B)
+//  scan:  PL=1 -> gate passes NOT(QH1): LOW = pressed (165s idle-loaded,
+//         so all-pressed QH1 is 1 only after the previous scan's shift;
+//         while PL=0 the gate is OFF, its 4B is 0)
+//  frame: PL=0 -> gate output Z -> the Arduino drives the bus; the 165s
+//         idle-loaded meanwhile: pressed buttons force their D lines high
+//         into the registers, their QH stays 1, the gate stays OFF
+//         (4A=1,4B=0 -> Z) -> no bus fight at any button state
+//The 16 scan clocks shift zeros through the NJU shift register, harmless:
+//its outputs only update on the STB latch, and display.step() writes a
+//full fresh frame right after every readButtons() call.
 #ifdef DISPLAY_NJU3718
-  //factory wheel: the HC03 chip on the wheel board gives the Arduino a
-  //native 74HC165 interface (datasheet pinning of gate4: 12=4A input,
-  //11=4Y open-drain output, 13=4B input):
-  //  SCK  -> HC03 leg 9  (gate3 input; 3B=VCC => inverter buffer;
-  //          3Y(8) drives the shared CLK of the NJU display and both 165s;
-  //          our DISP_PIN_CLK is wired to the same line -> shift shared)
-  //  DATA <- HC03 leg 11 (4Y = NOT(12*13) = NOT(QH1) while display DATA is
-  //          released high; open-drain with the board's ~5k pull-up ->
-  //          active-LOW = pressed, exactly what the stock scan expects;
-  //          needs its own wire to HC165_PIN_DATA1 below)
-  //  PL   -> HC03 leg 13 (4B input, also wired to PIC RA5 which is removed;
-  //          driving it low loads both 165s, high = shift; the gate output
-  //          helper on 11 is released whenever our display DATA is low)
-  //The 16 clocks shift zeros through the NJU, harmless: its outputs only
-  //update on the STB latch, and display.step() writes a full fresh frame
-  //right after every readButtons() call.
   #undef HC165_PIN_SCK
   #define HC165_PIN_SCK DISP_PIN_CLK
   #define HC165_CLK_SHARED
   #undef HC165_PIN_DATA1
   #define HC165_PIN_DATA1 21         //Pro Micro pin wired to HC03 leg 11 (20=A2 is taken by pedals)
   #undef HC165_PIN_DATA2             //single cascade data line only
+  #undef DISP_PIN_DATA               //there is NO separate DATA wire on the factory wheel:
+  #define DISP_PIN_DATA HC165_PIN_DATA1 //display DATA shares the button data bus (v7 map)
   #ifndef HC165_PIN_PL
     #error "config.h: factory wheel buttons need HC165_PIN_PL wired to HC03 leg 13"
   #endif
@@ -402,11 +407,14 @@ namespace cfgcheck {
   #endif
 
   #ifdef DISPLAY_NJU3718
-    constexpr uint32_t displayPins = cfgBit(DISP_PIN_DATA) | cfgBit(DISP_PIN_CLK) | cfgBit(DISP_PIN_STB)
+    constexpr uint32_t displayPins = cfgBit(DISP_PIN_CLK) | cfgBit(DISP_PIN_STB)
       #ifdef DISP_PIN_CLR
         | cfgBit(DISP_PIN_CLR)
       #endif
-      ;
+      #ifndef HC165_CLK_SHARED
+        | cfgBit(DISP_PIN_DATA)  //standalone wiring has its own DATA pin
+      #endif
+      ;  //with HC165_CLK_SHARED DATA is on the button bus (D21), counted in buttonsPins
   #else
     constexpr uint32_t displayPins = 0u;
   #endif
@@ -520,6 +528,10 @@ static_assert(cfgcheck::popcount(cfgcheck::auxPins) == cfgcheck::auxCount, "conf
 #ifdef DISPLAY_NJU3718
   #ifdef DISP_PIN_CLR
     static_assert(cfgcheck::popcount(cfgcheck::displayPins) == 4, "config.h: display DATA/CLK/STB/CLR pins must be distinct");
+  #elif defined(HC165_CLK_SHARED)
+    //factory wheel: DATA lives on the button bus, only CLK/STB are ours
+    static_assert(cfgcheck::popcount(cfgcheck::displayPins) == 2, "config.h: display CLK/STB pins must be distinct");
+    static_assert(DISP_PIN_DATA == HC165_PIN_DATA1, "config.h: factory wheel display DATA must be the shared button bus pin");
   #else
     static_assert(cfgcheck::popcount(cfgcheck::displayPins) == 3, "config.h: display DATA/CLK/STB pins must be distinct");
   #endif

@@ -41,6 +41,11 @@
  * (P1..P8) and the digit switches to outputs labeled 11,12,13 (row 1)
  * and 21,22,23,24 (row 2) of the panel wiring.
  *
+ * On the factory wheel (HC165_CLK_SHARED) DATA is NOT a dedicated pin:
+ * NJU DATA sits on HC03 leg 11 (gate4 open-drain), the same wire the
+ * button scan reads (D21). shiftWord() switches the pin to OUTPUT while
+ * PL is LOW (gate released) and back to INPUT_PULLUP afterwards.
+ *
  * Which chip bit drives which segment/digit is configured in config.h
  * (DISP_SEG_BITS / DISP_DIGIT_BITS) and can be probed and remapped at
  * runtime without reflashing:
