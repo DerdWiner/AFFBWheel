@@ -152,13 +152,13 @@
 //factory wheel: two 165s cascaded QH(2nd)->SER(1st), buttons read on the
 //QH pin of the first one -> single data line (DATA1). DATA2 pin is kept
 //declared but left unwired; those 8 "buttons" just stay released.
-#define HC165_PIN_SCK     7
+//the 165 clock is shared with the NJU display clock (both on the factory
+//74HC03 gate3 output): with DISPLAY_NJU3718 on, HC165_PIN_SCK is redefined
+//below to DISP_PIN_CLK, button reads are clocked together with the display.
+#define HC165_PIN_SCK     7          //standalone boards only
 #define HC165_PIN_DATA1   14         //pin for DATA#1 = QH of first 165
 #define HC165_PIN_DATA2   16         //pin for DATA#2 (not connected on cascade)
 #define HC165_PIN_PL      15         //pin for PL (comment this line if using RC to omit PL line)
-//NB: on the factory board SH/LD is also driven by the 74HC03 NAND gate.
-//Drive PL from the MCU as configured here and do NOT tie the chip CLK to
-//the NJU display clock line: give the 165s their own SCK (pin 7).
 
 //settings for CD4021
 #define CD4021_PIN_SCK     15
@@ -234,6 +234,19 @@
 #define DISP_PIN_CLK   5    //to CLK (via the factory 74HC03 inverter, gate3 input)
 #define DISP_PIN_STB   6    //to STB
 //#define DISP_PIN_CLR  8   //to CLR; uncomment only if CLR is actually wired
+
+#ifdef DISPLAY_NJU3718
+  //factory wheel: only six wires come from the housing - DATA, CLK, STB, PL,
+  //button data (QH1) and GND. The 165s stay on the gate3 clock net, so the
+  //button shift uses the display clock pin. A read is: PL high, 16 clocks
+  //with display DATA held low (that keeps the gate4 PL helper released),
+  //PL low again. Those 16 clocks also clock zeros through the NJU shift
+  //register, which is harmless: its outputs only update on the STB latch at
+  //the end of the display's own 20-bit frame.
+  #undef HC165_PIN_SCK
+  #define HC165_PIN_SCK DISP_PIN_CLK
+  #define HC165_CLK_SHARED
+#endif
 
 //chip bit (0..19, position in the 20-bit word, MSB-first) for each
 //segment a,b,c,d,e,f,g,dp. From the factory test script comment bit i
@@ -353,7 +366,12 @@ namespace cfgcheck {
   #endif
 
   #if BUTTONS_TYPE == BT_74HC165
-    constexpr uint32_t buttonsPins = cfgBit(HC165_PIN_SCK) | cfgBit(HC165_PIN_DATA1) | cfgBit(HC165_PIN_DATA2)
+    constexpr uint32_t buttonsPins =
+      #ifdef HC165_CLK_SHARED
+        cfgBit(HC165_PIN_DATA1) | cfgBit(HC165_PIN_DATA2)
+      #else
+        cfgBit(HC165_PIN_SCK) | cfgBit(HC165_PIN_DATA1) | cfgBit(HC165_PIN_DATA2)
+      #endif
       #ifdef HC165_PIN_PL
         | cfgBit(HC165_PIN_PL)
       #endif
@@ -446,7 +464,11 @@ namespace cfgcheck {
 
 #if BUTTONS_TYPE == BT_74HC165
   #ifdef HC165_PIN_PL
-    static_assert(cfgcheck::popcount(cfgcheck::buttonsPins) == 4, "config.h: 74HC165 SCK/DATA1/DATA2/PL pins must be distinct");
+    #ifdef HC165_CLK_SHARED
+      static_assert(cfgcheck::popcount(cfgcheck::buttonsPins) == 3, "config.h: 74HC165 DATA1/DATA2/PL pins must be distinct (SCK shared with display)");
+    #else
+      static_assert(cfgcheck::popcount(cfgcheck::buttonsPins) == 4, "config.h: 74HC165 SCK/DATA1/DATA2/PL pins must be distinct");
+    #endif
   #else
     static_assert(cfgcheck::popcount(cfgcheck::buttonsPins) == 3, "config.h: 74HC165 SCK/DATA1/DATA2 pins must be distinct");
   #endif
