@@ -84,5 +84,3 @@ class FfbReportHandler {
     USB_GUI_Command usbCommand;
     
 };
-
-extern FfbReportHandler ffbReportHandler;

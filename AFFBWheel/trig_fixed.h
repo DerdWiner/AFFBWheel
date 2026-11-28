@@ -21,7 +21,7 @@ https://web.archive.org/web/20210506162226/https://wiki.logre.eu/index.php/Trigo
  
 /*
  * Sixth degree polynomial:
- *      cos(M_PI/2*x) ~ (1 - x^2)*(1 - x^2*(0.23352 - 0.019531*x^2))
+ *      cos(M_PI/2*x) ~ (1 - x^2)*(1 - x^2*(0.23361 - 0.019531*x^2))
  * for x in [0:1]. Max error = 9.53e-5
  */
 int16_t cos_fix(uint16_t x);

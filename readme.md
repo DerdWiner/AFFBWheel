@@ -37,6 +37,7 @@ And unzip the archive to any convenient folder.
    - [digitalWriteFast](https://github.com/NicksonYap/digitalWriteFast)
    - [avdweb_AnalogReadFast](https://github.com/avandalen/avdweb_AnalogReadFast)
    - [Encoder](https://github.com/PaulStoffregen/Encoder)
+   - [TLE5010](https://github.com/vsulako/TLE5010) (only needed for the TLE5010 sensor option)
 4. Install the downloaded libraries:
    - 4.1. Download the library as *zip*.
    - 4.2. Open *Arduino IDE*, then click **Sketch > Include Library > Add .ZIP Library....** and select *zip* with downloaded library. [Instruction in English](https://docs.arduino.cc/software/ide-v1/tutorials/installing-libraries): <br>
@@ -608,11 +609,11 @@ Changes in  config.h:
 	```cpp
 	#define PCF857x_L1_TYPE   PCF8574
 	#define PCF857x_L1_ADDR1  0x20
-	#define PCF857x_L1_ADDR1  0x21
+	#define PCF857x_L1_ADDR2  0x21
 	
 	#define PCF857x_L2_TYPE   PCF8574
 	#define PCF857x_L2_ADDR1  0x22
-	#define PCF857x_L2_ADDR1  0x23
+	#define PCF857x_L2_ADDR2  0x23
 	```
 	1 x PCF8575 + 2 x PCF8574: 
 	```cpp
@@ -621,7 +622,7 @@ Changes in  config.h:
 	
 	#define PCF857x_L2_TYPE   PCF8574
 	#define PCF857x_L2_ADDR1  0x21
-	#define PCF857x_L2_ADDR1  0x22
+	#define PCF857x_L2_ADDR2  0x22
 	```
 	
 In case of using another I2C devices (AS5600,ADS1015...) - connect in parallel to same pins.

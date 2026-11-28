@@ -22,7 +22,7 @@ class AxisWheel
     int16_t velocity;
     int16_t acceleration;
     
-    uint16_t lastUs;
+    uint32_t lastUs; //unsigned wrap-safe micros() timestamp
     
     MovingAverage32* filterPosition;
     MovingAverage16* filterVelocity;
@@ -33,7 +33,7 @@ class AxisWheel
     void setRange(uint16_t _deg);
     void center();
   private:
-    float rangeFactor;
+    int32_t rangeFactorQ; //Q15 fixed-point scaling factor
 };
 
 
@@ -67,6 +67,6 @@ class Axis
     int16_t getCenter();
     int16_t getDZ();
  private:
-    float rangeFactorNeg, rangeFactorPos;
+    int32_t rangeFactorNegQ, rangeFactorPosQ; //Q15 fixed-point scaling factors
     
 };

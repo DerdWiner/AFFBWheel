@@ -106,11 +106,6 @@ int HID_::SendReport(uint8_t id, const void* data, int len)
 }
 
 
-int HID_::RecvReport(void* data, int len)
-{
-  return USB_Recv(HID_ENDPOINT_OUT, &data, len);
-}
-
 uint8_t HID_::AvailableReport()
 {
   return USB_Available(HID_ENDPOINT_OUT);
@@ -120,6 +115,7 @@ uint8_t HID_::AvailableReport()
 void HID_::RecvFfbReport() {
   if (AvailableReport() > 0) {
     uint8_t out_ffbdata[64];
+    memset(out_ffbdata, 0, sizeof(out_ffbdata));
     uint16_t len = USB_Recv(HID_ENDPOINT_OUT, &out_ffbdata, 64);
     if (len >= 0) {
       ffbReportHandler.FfbOnUsbData(out_ffbdata, len);
@@ -148,12 +144,7 @@ bool HID_::HID_GetReport(USBSetup& setup) {
     }
     if (report_id == 7)
     {
-      USB_FFBReport_PIDPool_Feature_Data_t ans;
-      ans.reportId = report_id;
-      ans.ramPoolSize = 0xffff;
-      ans.maxSimultaneousEffects = MAX_EFFECTS;
-      ans.memoryManagement = 3;
-      USB_SendControl(TRANSFER_RELEASE, &ans, sizeof(USB_FFBReport_PIDPool_Feature_Data_t));
+      USB_SendControl(TRANSFER_RELEASE, ffbReportHandler.FfbOnPIDPool(), sizeof(USB_FFBReport_PIDPool_Feature_Data_t));
       return (true);
     }
   }

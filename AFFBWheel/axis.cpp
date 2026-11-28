@@ -17,29 +17,41 @@ void AxisWheel::setValue(int32_t rawValue_)
   
   int32_t val=constrain(rawValue, -axisMax, axisMax);
 
-  value=val * rangeFactor;
+  value=(int16_t)(((int32_t)val * rangeFactorQ) >> 15);
   
   //Velocity and acceleration calculation for damper/friction/inertia effects
   //These parameters do not depend on wheel range
 
   absValue = filterPosition->setValue(val);
   
-  int16_t tmpUs=micros();
-  int16_t td=tmpUs-lastUs;
+  uint32_t tmpUs=micros();
+  uint32_t td=tmpUs-lastUs;
   lastUs=tmpUs;
 
-  int16_t newVelocity;
-  newVelocity=filterVelocity->setValue(((absValue-lastPosition)<<15)/td);
-  lastPosition=absValue;
-  
-  acceleration=filterAcceleration->setValue(((int32_t)(newVelocity-velocity)<<15)/td);
-  velocity=newVelocity;
+  //skip velocity/acceleration update if no time has passed (same-microsecond
+  //call); unsigned arithmetic stays correct across the ~71 minute micros()
+  //rollover and long loop stalls
+  if (td>0)
+  {
+    int16_t newVelocity;
+    //64-bit intermediate: the position delta can exceed what (delta<<15)
+    //allows in int32 after a long stall (e.g. AFC travel)
+    int32_t rawVelocity=(int32_t)(((int64_t)(absValue-lastPosition)<<15)/td);
+    newVelocity=filterVelocity->setValue(constrain(rawVelocity, -32767, 32767));
+    lastPosition=absValue;
+
+    int32_t rawAcceleration=((int32_t)(newVelocity-velocity)<<15)/td;
+    acceleration=filterAcceleration->setValue(constrain(rawAcceleration, -32767, 32767));
+    velocity=newVelocity;
+  }
 }
 
 void AxisWheel::setRange(uint16_t _deg)
 {
+    if (_deg<1)
+      _deg=1;
     range=_deg;
-    rangeFactor=((int32_t)1<<(16-STEER_BITDEPTH))*360.0/range;
+    rangeFactorQ=((int32_t)1<<(16-STEER_BITDEPTH))*360*32768/(int32_t)range; //Q15
     axisMax=(((int32_t)1<<(STEER_BITDEPTH-1)))*range/360-1;
 }
 void AxisWheel::center()
@@ -65,6 +77,10 @@ void Axis::setValue(int16_t rawValue_)
 
   if (autoLimit)
   {
+      //by design: auto limits only ever widen, so mid-game sensor noise
+      //or drift cannot silently remap the axis. To re-calibrate (e.g. a
+      //stuck pedal), toggle autolimit again - setAutoLimits(true) resets
+      //the limits to the current raw value.
       if (rawValue<axisMin)
          setLimits(rawValue, axisMax, true);
       if (rawValue>axisMax)
@@ -83,10 +99,10 @@ void Axis::setValue(int16_t rawValue_)
   }
 
   if (value<axisCenterN)
-    value= (value - axisCenterN ) * rangeFactorNeg;
+    value=(int16_t)((((int32_t)value - axisCenterN) * rangeFactorNegQ) >> 15);
   else
   if (value>axisCenterP)
-    value= (value - axisCenterP ) * rangeFactorPos;
+    value=(int16_t)((((int32_t)value - axisCenterP) * rangeFactorPosQ) >> 15);
   else
     value=0;
 }
@@ -148,6 +164,6 @@ void Axis::updateRangeFactor()
       axisCenterN=axisCenterP=(axisMin+axisMax)>>1;
     }
   
-    rangeFactorNeg=32767.0/(axisCenterN-axisMin);
-    rangeFactorPos=32767.0/(axisMax-axisCenterP);
+    rangeFactorNegQ=(axisCenterN>axisMin)?(((int32_t)32767<<15)/((int32_t)axisCenterN-axisMin)):0; //Q15
+    rangeFactorPosQ=(axisMax>axisCenterP)?(((int32_t)32767<<15)/((int32_t)axisMax-axisCenterP)):0; //Q15
 }

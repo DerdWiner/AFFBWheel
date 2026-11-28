@@ -1,4 +1,5 @@
 #pragma once
+#include <Arduino.h> //for analog pin macros (A0..A11) used in sanity checks below
 //---------------------------Constants, do not change--------------------
 #define ST_ENCODER  0
 #define ST_TLE5010  1
@@ -232,3 +233,195 @@
 //#define AFC_NORANGE                           //Uncomment to disable range setting
 #define AFC_RANGE_FIX 1                         //range will be decreased by this value (in degrees), to prevent wheel kicking on limiters.
 #define AFC_BUTTON    0                         //Button # to start (1-32, 0 if not needed)
+#define AFC_TIMEOUT   60000                     //give up auto-find-center after this many milliseconds
+
+//---------------------------Sanity checks-------------------------------
+/*
+ * Compile-time pin conflict detection.
+ * Builds bitmasks of the pins used by the *selected* configuration and
+ * fails compilation if one pin is used by two incompatible parts of it.
+ * Intentionally shared pins (I2C bus lines, hardware SPI lines, MCP3204
+ * 4-wire MOSI/MISO on a single pin) are grouped, so sharing within a
+ * group is allowed.
+ */
+namespace cfgcheck {
+  constexpr uint32_t bit(int pin) { return (pin >= 0 && pin < 32) ? (1u << pin) : 0u; }
+  constexpr int popcount(uint32_t v) { return v ? ((int)(v & 1u) + popcount(v >> 1)) : 0; }
+  constexpr uint32_t listMask(const uint8_t* l, uint8_t n) { return n ? (listMask(l + 1, n - 1) | bit(*l)) : 0u; }
+
+  // pins reserved by the board / FFB driver
+  constexpr uint32_t motorPins = bit(9) | bit(10) // Timer1 OC1A/OC1B -> BTS7960 L_PWM/R_PWM
+    #ifdef MOTOR_ENABLE_PIN
+      | bit(MOTOR_ENABLE_PIN)
+    #endif
+    ;
+
+  #if (STEER_TYPE == ST_TLE5010) || (STEER_TYPE == ST_MLX90316) || (PEDALS_TYPE == PT_MCP3204_SPI)
+    constexpr uint32_t spiPins = bit(14) | bit(15) | bit(16); // hardware SPI MISO/SCK/MOSI
+  #else
+    constexpr uint32_t spiPins = 0u;
+  #endif
+
+  #if STEER_TYPE == ST_TLE5010
+    constexpr uint32_t tleClockPins = bit(5); // 4 MHz clock output for TLE5010
+  #else
+    constexpr uint32_t tleClockPins = 0u;
+  #endif
+
+  #if (STEER_TYPE == ST_AS5600) || (PEDALS_TYPE == PT_ADS1015) || (PEDALS_TYPE == PT_ADS7828) || (BUTTONS_TYPE == BT_MCP23017) || (BUTTONS_TYPE == BT_PCF857x)
+    constexpr uint32_t i2cPins = bit(I2C_PIN_SDA) | bit(I2C_PIN_SCL);
+  #else
+    constexpr uint32_t i2cPins = 0u;
+  #endif
+
+  #if STEER_TYPE == ST_ENCODER
+    constexpr uint32_t steerPins = bit(ENCODER_PIN1) | bit(ENCODER_PIN2);
+  #elif STEER_TYPE == ST_TLE5010
+    constexpr uint32_t steerPins = bit(TLE5010_PIN_CS);
+  #elif STEER_TYPE == ST_MLX90316
+    constexpr uint32_t steerPins = bit(MLX90316_PIN_CS);
+  #else // ST_AS5600 uses shared I2C pins
+    constexpr uint32_t steerPins = 0u;
+  #endif
+
+  #if PEDALS_TYPE == PT_INTERNAL
+    constexpr uint32_t pedalsPins = bit(PIN_ACC) | bit(PIN_BRAKE) | bit(PIN_CLUTCH);
+  #elif PEDALS_TYPE == PT_HC164
+    constexpr uint32_t pedalsPins = bit(MP_HC164_PIN_ADATA) | bit(MP_HC164_PIN_SCK);
+  #elif PEDALS_TYPE == PT_MCP3204_4W
+    // MOSI and MISO may intentionally share one pin (4-wire variants v2/v3)
+    constexpr uint32_t pedalsPins = bit(MCP3204_4W_PIN_SCK) | bit(MCP3204_4W_PIN_MOSI)
+      | (MCP3204_4W_PIN_MISO == MCP3204_4W_PIN_MOSI ? 0u : bit(MCP3204_4W_PIN_MISO));
+  #elif PEDALS_TYPE == PT_MCP3204_SPI
+    constexpr uint32_t pedalsPins = bit(MCP3204_PIN_CS);
+  #else // PT_ADS1015 / PT_ADS7828 use shared I2C pins
+    constexpr uint32_t pedalsPins = 0u;
+  #endif
+
+  #if BUTTONS_TYPE == BT_74HC165
+    constexpr uint32_t buttonsPins = bit(HC165_PIN_SCK) | bit(HC165_PIN_DATA1) | bit(HC165_PIN_DATA2)
+      #ifdef HC165_PIN_PL
+        | bit(HC165_PIN_PL)
+      #endif
+      ;
+  #elif BUTTONS_TYPE == BT_CD4021B
+    constexpr uint32_t buttonsPins = bit(CD4021_PIN_SCK) | bit(CD4021_PIN_DATA1) | bit(CD4021_PIN_DATA2)
+      #ifdef CD4021_PIN_PL
+        | bit(CD4021_PIN_PL)
+      #endif
+      ;
+  #else // BT_MCP23017 / BT_PCF857x use shared I2C pins, BT_NONE uses none
+    constexpr uint32_t buttonsPins = 0u;
+  #endif
+
+  constexpr uint32_t auxPins =
+    #ifdef PIN_AUX1
+      bit(PIN_AUX1) |
+    #endif
+    #ifdef PIN_AUX2
+      bit(PIN_AUX2) |
+    #endif
+    #ifdef PIN_AUX3
+      bit(PIN_AUX3) |
+    #endif
+    #ifdef PIN_AUX4
+      bit(PIN_AUX4) |
+    #endif
+    0u;
+
+  constexpr uint8_t auxCount = 0
+    #ifdef PIN_AUX1
+      + 1
+    #endif
+    #ifdef PIN_AUX2
+      + 1
+    #endif
+    #ifdef PIN_AUX3
+      + 1
+    #endif
+    #ifdef PIN_AUX4
+      + 1
+    #endif
+    ;
+
+  #ifdef DPB
+    static constexpr uint8_t dpbList[] = {DPB_PINS};
+  #endif
+  #ifdef BM
+    static constexpr uint8_t bmCols[] = {BM_COL_PINS};
+    static constexpr uint8_t bmRows[] = {BM_ROW_PINS};
+  #endif
+
+  constexpr uint32_t optPins =
+    #ifdef APB
+      bit(APB_PIN) |
+    #endif
+    #ifdef ASHIFTER
+      bit(ASHIFTER_PINX) | bit(ASHIFTER_PINY) |
+    #endif
+    #ifdef DPB
+      listMask(dpbList, sizeof(dpbList)) |
+    #endif
+    #ifdef BM
+      listMask(bmCols, sizeof(bmCols)) | listMask(bmRows, sizeof(bmRows)) |
+    #endif
+    0u;
+
+  constexpr uint32_t reservedPins = motorPins | spiPins | tleClockPins;
+}
+
+// pins within one group must be distinct
+#if (STEER_TYPE == ST_AS5600) || (PEDALS_TYPE == PT_ADS1015) || (PEDALS_TYPE == PT_ADS7828) || (BUTTONS_TYPE == BT_MCP23017) || (BUTTONS_TYPE == BT_PCF857x)
+  static_assert(cfgcheck::popcount(cfgcheck::i2cPins) == 2, "config.h: I2C_PIN_SDA and I2C_PIN_SCL must be different pins");
+#endif
+
+#if STEER_TYPE == ST_ENCODER
+  static_assert(ENCODER_PIN1 >= 0 && ENCODER_PIN1 <= 3 && ENCODER_PIN2 >= 0 && ENCODER_PIN2 <= 3, "config.h: encoder pins must be hardware interrupt pins (0..3)");
+  static_assert(cfgcheck::popcount(cfgcheck::steerPins) == 2, "config.h: ENCODER_PIN1 and ENCODER_PIN2 must be different pins");
+#endif
+
+#if BUTTONS_TYPE == BT_74HC165
+  #ifdef HC165_PIN_PL
+    static_assert(cfgcheck::popcount(cfgcheck::buttonsPins) == 4, "config.h: 74HC165 SCK/DATA1/DATA2/PL pins must be distinct");
+  #else
+    static_assert(cfgcheck::popcount(cfgcheck::buttonsPins) == 3, "config.h: 74HC165 SCK/DATA1/DATA2 pins must be distinct");
+  #endif
+#endif
+
+#if BUTTONS_TYPE == BT_CD4021B
+  #ifdef CD4021_PIN_PL
+    static_assert(cfgcheck::popcount(cfgcheck::buttonsPins) == 4, "config.h: CD4021 SCK/DATA1/DATA2/PL pins must be distinct");
+  #else
+    static_assert(cfgcheck::popcount(cfgcheck::buttonsPins) == 3, "config.h: CD4021 SCK/DATA1/DATA2 pins must be distinct");
+  #endif
+#endif
+
+#if PEDALS_TYPE == PT_MCP3204_4W
+  static_assert(MCP3204_4W_PIN_SCK != MCP3204_4W_PIN_MOSI && MCP3204_4W_PIN_SCK != MCP3204_4W_PIN_MISO, "config.h: MCP3204 4-wire SCK must differ from MOSI/MISO");
+#endif
+
+static_assert(cfgcheck::popcount(cfgcheck::auxPins) == cfgcheck::auxCount, "config.h: PIN_AUX1..PIN_AUX4 must be distinct pins");
+
+#ifdef MOTOR_ENABLE_PIN
+  static_assert(MOTOR_ENABLE_PIN != 9 && MOTOR_ENABLE_PIN != 10, "config.h: MOTOR_ENABLE_PIN must not be a motor PWM pin (9/10)");
+#endif
+
+#ifdef ASHIFTER
+  static_assert(ASHIFTER_PINX != ASHIFTER_PINY, "config.h: ASHIFTER_PINX and ASHIFTER_PINY must be different pins");
+#endif
+
+#ifdef DPB
+  static_assert(cfgcheck::popcount(cfgcheck::listMask(cfgcheck::dpbList, sizeof(cfgcheck::dpbList))) == (int)sizeof(cfgcheck::dpbList), "config.h: DPB_PINS must be distinct");
+#endif
+
+#ifdef BM
+  static_assert(cfgcheck::popcount(cfgcheck::listMask(cfgcheck::bmCols, sizeof(cfgcheck::bmCols)) | cfgcheck::listMask(cfgcheck::bmRows, sizeof(cfgcheck::bmRows))) == (int)(sizeof(cfgcheck::bmCols) + sizeof(cfgcheck::bmRows)), "config.h: BM_COL_PINS/BM_ROW_PINS must be distinct");
+#endif
+
+// pins of different parts of the configuration must not overlap
+static_assert((cfgcheck::i2cPins & cfgcheck::reservedPins) == 0u, "config.h: I2C pins conflict with motor PWM / SPI / TLE5010 clock pins");
+static_assert((cfgcheck::steerPins & (cfgcheck::reservedPins | cfgcheck::i2cPins)) == 0u, "config.h: steering sensor pins conflict with motor/SPI/I2C pins");
+static_assert((cfgcheck::pedalsPins & (cfgcheck::reservedPins | cfgcheck::i2cPins | cfgcheck::steerPins)) == 0u, "config.h: analog axis (pedals) pins conflict with other configured pins");
+static_assert((cfgcheck::buttonsPins & (cfgcheck::reservedPins | cfgcheck::i2cPins | cfgcheck::steerPins | cfgcheck::pedalsPins)) == 0u, "config.h: button pins conflict with other configured pins");
+static_assert((cfgcheck::auxPins & (cfgcheck::reservedPins | cfgcheck::i2cPins | cfgcheck::steerPins | cfgcheck::pedalsPins | cfgcheck::buttonsPins)) == 0u, "config.h: AUX axis pins conflict with other configured pins");
+static_assert((cfgcheck::optPins & (cfgcheck::reservedPins | cfgcheck::i2cPins | cfgcheck::steerPins | cfgcheck::pedalsPins | cfgcheck::buttonsPins | cfgcheck::auxPins)) == 0u, "config.h: optional feature pins (APB/ASHIFTER/DPB/BM) conflict with other configured pins");

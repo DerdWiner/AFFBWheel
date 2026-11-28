@@ -26,7 +26,14 @@
 #include "HIDReportType.h"
 
 FfbEngine::FfbEngine() {
+  prevTime=millis();
+}
 
+//advance a uint16_t ms time field without wrapping around
+static void addTime16(volatile uint16_t* field, uint32_t dt)
+{
+  uint32_t v=(uint32_t)*field+dt;
+  *field=(v>65535)?65535:(uint16_t)v;
 }
 
 void FfbEngine::SetFfb(FfbReportHandler* reporthandler) {
@@ -38,13 +45,17 @@ void FfbEngine::SetFfb(FfbReportHandler* reporthandler) {
 int16_t FfbEngine::calculateForce(AxisWheel* axis)
 {
   int32_t totalForce = 0;
-  int16_t tmpForce;
+  int32_t tmpForce;
 
   volatile TEffectState* effect;
 
-  int16_t _millis=millis();
-  int16_t timeDiff=_millis-prevTime;
+  //unsigned wrap-safe delta; capped so a long main loop stall
+  //(AFC, debug printing) cannot overflow the uint16_t time fields
+  uint32_t _millis=millis();
+  uint32_t timeDiff=_millis-prevTime;
   prevTime=_millis;
+  if (timeDiff>1000)
+    timeDiff=1000;
 
   for (uint8_t id = 0; id <= MAX_EFFECTS; id++)
   {
@@ -63,6 +74,10 @@ int16_t FfbEngine::calculateForce(AxisWheel* axis)
       {
         if (effect->duration != USB_DURATION_INFINITE)
           effect->elapsedTime += timeDiff;
+
+        //ignore effects with unknown type (invalid value from the host)
+        if ((effect->effectType < USB_EFFECT_CONSTANT) || (effect->effectType > USB_EFFECT_FRICTION))
+          continue;
           
         switch (effect->effectType)
         {
@@ -70,7 +85,7 @@ int16_t FfbEngine::calculateForce(AxisWheel* axis)
             tmpForce = constantForce(effect);
             break;
           case USB_EFFECT_RAMP:
-            effect->periodTime += timeDiff;
+            addTime16(&effect->periodTime, timeDiff);
             tmpForce = rampForce(effect);
             break;
           case USB_EFFECT_SQUARE:
@@ -78,7 +93,7 @@ int16_t FfbEngine::calculateForce(AxisWheel* axis)
           case USB_EFFECT_TRIANGLE:
           case USB_EFFECT_SAWTOOTHDOWN:
           case USB_EFFECT_SAWTOOTHUP:
-            effect->periodTime += timeDiff;
+            addTime16(&effect->periodTime, timeDiff);
             tmpForce = periodicForce(effect);
             break;
           case USB_EFFECT_SPRING:
@@ -183,14 +198,14 @@ int16_t FfbEngine::envelope(volatile TEffectState* effect)
     if (effect->attackTime)
     if (effect->elapsedTime < effect->attackTime)
     {
-       return sign(effect->magnitude) *(effect->attackLevel + (int32_t)(abs(effect->magnitude) - (int16_t)effect->attackLevel) * (int16_t)effect->elapsedTime * effect->attackTimeC);
+       return ffbsign(effect->magnitude) *(effect->attackLevel + (int32_t)(abs(effect->magnitude) - (int16_t)effect->attackLevel) * (int16_t)effect->elapsedTime * effect->attackTimeC);
     }
 
     if (effect->duration!=USB_DURATION_INFINITE)
     if (effect->fadeTime)
     if (effect->elapsedTime > effect->duration - effect->fadeTime)
     {
-       return sign(effect->magnitude) * (effect->fadeLevel + (int32_t)(abs(effect->magnitude) - (int16_t)effect->fadeLevel) * (int16_t)(effect->duration-effect->elapsedTime) * effect->fadeTimeC);
+       return ffbsign(effect->magnitude) * (effect->fadeLevel + (int32_t)(abs(effect->magnitude) - (int16_t)effect->fadeLevel) * (int16_t)(effect->duration-effect->elapsedTime) * effect->fadeTimeC);
     }
 
     return effect->magnitude;
@@ -264,17 +279,23 @@ int16_t FfbEngine::damperForce(volatile TEffectState*  effect, int16_t velocity)
 {
     int32_t  tempForce;
 
-    velocity= velocity * maxVelocityDamperC;
+    //scale velocity to condition-effect units, saturating instead of wrapping
+    float sVel=velocity * maxVelocityDamperC;
+    if (sVel>32767.0)
+      sVel=32767.0;
+    if (sVel<-32767.0)
+      sVel=-32767.0;
+    int32_t sVelocity=(int32_t)sVel;
     
-    if (velocity < (effect->cpOffset - (int16_t)effect->deadBand)) 
+    if (sVelocity < (effect->cpOffset - (int32_t)effect->deadBand)) 
     {
-        tempForce = ((velocity - (effect->cpOffset - (int32_t)effect->deadBand)) * effect->negativeCoefficient) >>14;
+        tempForce = ((sVelocity - (effect->cpOffset - (int32_t)effect->deadBand)) * effect->negativeCoefficient) >>14;
         tempForce = constrain(tempForce, -(int16_t)effect->negativeSaturation, effect->negativeSaturation);
     }
     else 
-    if (velocity > (effect->cpOffset + (int16_t)effect->deadBand)) 
+    if (sVelocity > (effect->cpOffset + (int32_t)effect->deadBand)) 
     {
-        tempForce = ((velocity - (effect->cpOffset + (int32_t)effect->deadBand)) * effect->positiveCoefficient)>>14;
+        tempForce = ((sVelocity - (effect->cpOffset + (int32_t)effect->deadBand)) * effect->positiveCoefficient)>>14;
         tempForce = constrain(tempForce, -(int16_t)effect->positiveSaturation, effect->positiveSaturation);
     }
     else
@@ -293,10 +314,16 @@ int16_t FfbEngine::inertiaForce(volatile TEffectState*  effect, AxisWheel* axis)
     int32_t  tempForce;
     
     //inertia effect works only for deceleration
-    if (sign(axis->acceleration)==sign(axis->velocity))
+    if (ffbsign(axis->acceleration)==ffbsign(axis->velocity))
       return 0;
       
-    int16_t acceleration = axis->acceleration * maxAccelerationInertiaC;
+    //scale acceleration to condition-effect units, saturating instead of wrapping
+    float sAcc=axis->acceleration * maxAccelerationInertiaC;
+    if (sAcc>32767.0)
+      sAcc=32767.0;
+    if (sAcc<-32767.0)
+      sAcc=-32767.0;
+    int32_t acceleration=(int32_t)sAcc;
    
     if (acceleration < (effect->cpOffset - (int16_t)effect->deadBand)) 
     {
@@ -335,19 +362,26 @@ int16_t FfbEngine::frictionForce(volatile TEffectState*  effect, int16_t velocit
     if (velocity==0)
       return 0;
    
-    velocity = velocity * maxVelocityFrictionC;
+    //scale velocity to condition-effect units, saturating instead of wrapping
+    float sVel=velocity * maxVelocityFrictionC;
+    if (sVel>32767.0)
+      sVel=32767.0;
+    if (sVel<-32767.0)
+      sVel=-32767.0;
+    int32_t sVelocity=(int32_t)sVel;
 
-    int16_t coefficient,tVelocity;
+    int16_t coefficient;
+    int32_t tVelocity;
 
-    if (velocity>0)
+    if (sVelocity>0)
     {
       coefficient=effect->positiveCoefficient;
-      tVelocity=velocity-effect->deadBand;
+      tVelocity=sVelocity-effect->deadBand;
     }
     else
     {
       coefficient=-effect->negativeCoefficient;
-      tVelocity=-velocity-effect->deadBand;
+      tVelocity=-sVelocity-effect->deadBand;
     }
 
     if (tVelocity > 256)
@@ -357,7 +391,7 @@ int16_t FfbEngine::frictionForce(volatile TEffectState*  effect, int16_t velocit
     else
     if (tVelocity>0)
     {
-      return ((int32_t)tVelocity * coefficient) >> 8;
+      return (int16_t)(((int32_t)tVelocity * coefficient) >> 8);
     }
 
     return 0;

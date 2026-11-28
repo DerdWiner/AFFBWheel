@@ -45,7 +45,9 @@
 #define GAIN_FRICTION     USB_EFFECT_FRICTION
 #define GAIN_ENDSTOP      0x0c
 
-#define sign(x) ((x > 0) - (x < 0))
+//signum helper. Inline function (not a macro): the argument is evaluated
+//exactly once and the name cannot clash with macros from other headers.
+inline int ffbsign(int x) { return (x > 0) - (x < 0); }
 
 extern SettingsData settings;
 
@@ -67,7 +69,6 @@ class FfbEngine {
     int16_t square(volatile TEffectState*  effect, int16_t magnitude);
     int16_t triangle(volatile TEffectState*  effect, int32_t magnitude);
     int16_t stdown(volatile TEffectState*  effect, int32_t magnitude);
-    int16_t stup(volatile TEffectState*  effect, int32_t magnitude);
     
     int16_t springForce(volatile TEffectState*  effect, int16_t position);
     int16_t damperForce(volatile TEffectState*  effect, int16_t velocity);
@@ -77,7 +78,7 @@ class FfbEngine {
     float maxVelocityDamperC, maxVelocityFrictionC, maxAccelerationInertiaC;
     
   private:
-    int16_t prevTime;
+    uint32_t prevTime; //ms, unsigned wrap-safe
 };
 
 int16_t applyGain(int32_t force, int16_t gain);

@@ -38,17 +38,6 @@
 
 // ---- Input
 typedef struct
-{ //WheelReport
-  uint8_t buttons = 0x00;
-  int16_t xAxis;
-  int16_t yAxis;
-  int16_t zAxis;
-  int16_t rxAxis;
-  int16_t ryAxis;
-  int16_t rzAxis;
-} USB_FFBReport_WheelReport_Input_Data_t;
-
-typedef struct
 { //PID State
   uint8_t	reportId;	// =2
   uint8_t	status;	// Bits: 0=Device Paused,1=Actuators Enabled,2=Safety Switch,3=Actuator Override Switch,4=Actuator Power
@@ -244,6 +233,7 @@ typedef struct {
 
   uint16_t halfPeriod;              
   uint16_t periodTime;
+  uint16_t phaseOffset;
  
   float fadeTimeC, attackTimeC, periodC;
 

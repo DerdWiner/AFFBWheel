@@ -2,12 +2,16 @@
 
 uint8_t  SettingsEEPROM::calcChecksum()
 {
-  uint8_t i, checksum;
-  
-  checksum=~((uint8_t*)this)[0];
-  for(i=1;i<sizeof(SettingsEEPROM)-1;i++)
-    checksum=checksum ^ ~((uint8_t*)this)[i];
-  return checksum;
+  //CRC-8 (polynomial 0x31) over all bytes except the checksum byte itself
+  uint8_t crc=0;
+  uint8_t* p=(uint8_t*)this;
+  for(uint16_t i=0;i<sizeof(SettingsEEPROM)-1;i++)
+  {
+    crc^=p[i];
+    for(uint8_t b=0;b<8;b++)
+      crc=(crc&0x80)?(uint8_t)((crc<<1)^0x31):(uint8_t)(crc<<1);
+  }
+  return crc;
 }
 
 void SettingsEEPROM::print()

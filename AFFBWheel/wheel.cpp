@@ -51,6 +51,15 @@ void Wheel_::update(void)
   HID().RecvFfbReport();
   HID().SendReport(0x01, &data, sizeof(data));
 
+  //send PID State report (ID 2) when device state changes
+  static uint8_t lastPidStatus=0xFF;
+  uint8_t pidStatus=HID().ffbReportHandler.pidState.status;
+  if (pidStatus!=lastPidStatus)
+  {
+    lastPidStatus=pidStatus;
+    HID().SendReport(0x02, ((uint8_t*)&HID().ffbReportHandler.pidState)+1, sizeof(USB_FFBReport_PIDStatus_Input_Data_t)-1);
+  }
+
   if (USB_GUI_Report.command)
   {
     HID().SendReport(16, &USB_GUI_Report, sizeof(USB_GUI_Report));

@@ -12,9 +12,6 @@
 #define I2C_PRERESTART  {I2C_SDA_HIGH;I2C_SCL_HIGH;__builtin_avr_delay_cycles(4);}
 #define I2C_RESTART  {I2C_PRERESTART;I2C_START}
 
-#define I2C_PRERESTART  {I2C_SDA_HIGH;I2C_SCL_HIGH;__builtin_avr_delay_cycles(4);}
-#define I2C_RESTART  {I2C_PRERESTART;I2C_START}
-
 void BB_I2C::setAddr(uint8_t addr)
 {
   addrW=(addr<<1);

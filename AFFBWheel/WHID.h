@@ -104,7 +104,6 @@ class HID_ : public PluggableUSBModule
     int SendReport(uint8_t id, const void* data, int len);
     void AppendDescriptor(HIDSubDescriptor* node);
     uint8_t AvailableReport();
-    int  RecvReport(void* data, int len);
     void  RecvFfbReport(void);
     FfbReportHandler ffbReportHandler;
 

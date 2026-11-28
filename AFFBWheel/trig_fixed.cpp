@@ -62,7 +62,7 @@ static uint16_t mul_high_bytes(uint16_t x, uint16_t y)
  *
  * Uses the approximation
  *      cos(M_PI/2*x) ~ P(x^2), with
- *      P(u) = (1 - u) * (1 - u * (0.23352 - 0.019531 * u))
+ *      P(u) = (1 - u) * (1 - u * (0.23361 - 0.019531 * u))
  * for x in [0 : 1]. Max error = 9.53e-5
  */
 int16_t cos_fix(uint16_t x)

@@ -34,6 +34,9 @@ SOFTWARE.
 
 #define AFFB_VER "1.0.2"
 
+//sentinel for "argument not provided" in serial commands
+#define NOARG (-2147483647L - 1)
+
 //global variables
 Wheel_ wheel;
 Motor motor;
@@ -114,7 +117,7 @@ uint8_t debounceCount=0;
 #endif
 
 void load(bool defaults=false);
-void autoFindCenter(int force=AFC_FORCE, int period=AFC_PERIOD, int16_t treshold=AFC_TRESHOLD);
+void autoFindCenter(int16_t force=AFC_FORCE, int16_t period=AFC_PERIOD, int16_t treshold=AFC_TRESHOLD);
 
 //------------------------ steering wheel sensor ----------------------------
 #if STEER_TYPE == ST_TLE5010
@@ -243,7 +246,7 @@ void setup() {
     analogReference(INTERNAL);  //2.56v reference to get more resolution.
   #endif
 
-  #if (PEDALS_TYPE==PT_MP_HC164)
+  #if (PEDALS_TYPE==PT_HC164)
     pinMode(MP_HC164_PIN_SCK, OUTPUT);
   #endif
 
@@ -340,9 +343,11 @@ void setup() {
     mainLoop();
 }
 
+void loop() {} //the main loop runs from setup()
+
 void mainLoop() {
 
-  uint16_t t[5];
+  uint16_t t[6];
 
   //Gathering data and measuring time
   if (timing)
@@ -355,6 +360,7 @@ void mainLoop() {
         readButtons();
         t[3]=micros();
         //Send data and receive FFB commands
+        processUsbCmd();
         wheel.update();
         t[4]=micros();
         processFFB();
@@ -410,7 +416,7 @@ void processFFB()
     if (excess)
     {
       int32_t absExcess=abs(excess);
-      if (absExcess<settings.endstopWidth)
+      if ((settings.endstopWidth>0) && (absExcess<settings.endstopWidth))
       {
         force = settings.endstopOffset + (absExcess * (16383 - settings.endstopOffset) / settings.endstopWidth);
       }
@@ -448,7 +454,7 @@ int16_t applyForceLimit(int16_t force)
           force =  (force * v) >> 10; 
         }
         else
-            force = (int16_t)((int32_t)force * (settings.maxForce-settings.minForce) >> 14) + sign(force)*settings.minForce;
+            force = (int16_t)((int32_t)force * (settings.maxForce-settings.minForce) >> 14) + ffbsign(force)*settings.minForce;
     }
 
     if (settings.cutForce>=16383)
@@ -493,6 +499,8 @@ void processUsbCmd()
               ((GUI_Report_SteerAxis*)data)->acceleration=wheel.axisWheel->acceleration;
             break;
           case 3: //return analog axis data
+              if ((usbCmd->arg[0]<0)||(usbCmd->arg[0]>6))
+                usbCmd->arg[0]=0;
               ((GUI_Report_AnalogAxis*)data)->rawValue=wheel.analogAxes[usbCmd->arg[0]]->rawValue;
               ((GUI_Report_AnalogAxis*)data)->value=wheel.analogAxes[usbCmd->arg[0]]->value;
               ((GUI_Report_AnalogAxis*)data)->axisMin=wheel.analogAxes[usbCmd->arg[0]]->axisMin;
@@ -533,43 +541,53 @@ void processUsbCmd()
 
           // set 
           case 10://set range for steering axis
-              wheel.axisWheel->setRange(usbCmd->arg[0]);
+              if (usbCmd->arg[0]>0)
+                wheel.axisWheel->setRange(usbCmd->arg[0]);
             break;
           case 11://set limits for analog axis
-              wheel.analogAxes[usbCmd->arg[0]]->setLimits(usbCmd->arg[1], usbCmd->arg[2]); 
+              if ((usbCmd->arg[0]>=0)&&(usbCmd->arg[0]<7))
+                wheel.analogAxes[usbCmd->arg[0]]->setLimits(usbCmd->arg[1], usbCmd->arg[2]); 
             break;
           case 12://set center for analog axis
-              wheel.analogAxes[usbCmd->arg[0]]->setCenter(usbCmd->arg[1]);
+              if ((usbCmd->arg[0]>=0)&&(usbCmd->arg[0]<7))
+                wheel.analogAxes[usbCmd->arg[0]]->setCenter(usbCmd->arg[1]);
             break;
           case 13://set deadzone for analog axis
-              wheel.analogAxes[usbCmd->arg[0]]->setDZ(usbCmd->arg[1]);
+              if ((usbCmd->arg[0]>=0)&&(usbCmd->arg[0]<7))
+                wheel.analogAxes[usbCmd->arg[0]]->setDZ(usbCmd->arg[1]);
             break; 
           case 14://set autolimits for analog axis
-              wheel.analogAxes[usbCmd->arg[0]]->setAutoLimits(usbCmd->arg[1]>0);
+              if ((usbCmd->arg[0]>=0)&&(usbCmd->arg[0]<7))
+                wheel.analogAxes[usbCmd->arg[0]]->setAutoLimits(usbCmd->arg[1]>0);
             break; 
             
           case 15://set center button
               settings.centerButton=usbCmd->arg[0];
+              centerButtonState=false;
             break; 
           case 16://set debounce value
               settings.debounce=usbCmd->arg[0];
             break; 
 
           case 17://set gain
-              settings.gain[usbCmd->arg[0]]=usbCmd->arg[1];
+              if ((usbCmd->arg[0]>=0)&&(usbCmd->arg[0]<13))
+                settings.gain[usbCmd->arg[0]]=usbCmd->arg[1];
             break;
             
           case 18://set misc settings
               switch (usbCmd->arg[0])
               {
                   case 0:
-                     wheel.ffbEngine.maxVelocityDamperC=16384.0/usbCmd->arg[1];
+                     if (usbCmd->arg[1]>0)
+                       wheel.ffbEngine.maxVelocityDamperC=16384.0/usbCmd->arg[1];
                      break;
                   case 1:
-                     wheel.ffbEngine.maxVelocityFrictionC=16384.0/usbCmd->arg[1];
+                     if (usbCmd->arg[1]>0)
+                       wheel.ffbEngine.maxVelocityFrictionC=16384.0/usbCmd->arg[1];
                      break;
                   case 2:
-                     wheel.ffbEngine.maxAccelerationInertiaC=16384.0/usbCmd->arg[1];
+                     if (usbCmd->arg[1]>0)
+                       wheel.ffbEngine.maxAccelerationInertiaC=16384.0/usbCmd->arg[1];
                      break;
                   case 3:
                      settings.minForce=usbCmd->arg[1];
@@ -584,14 +602,19 @@ void processUsbCmd()
                      motor.setBitDepth(usbCmd->arg[1]);
                      break;
                   case 7:
-                     settings.endstopOffset=usbCmd->arg[1];
-                     settings.endstopWidth=usbCmd->arg[2];
+                     if ((usbCmd->arg[1]>=0)&&(usbCmd->arg[1]<=16383))
+                       settings.endstopOffset=usbCmd->arg[1];
+                     if (usbCmd->arg[2]>0)
+                       settings.endstopWidth=usbCmd->arg[2];
                      break;
               }
             break;
           case 19://set outputDisabled and bittrim for analog axis
-              wheel.analogAxes[usbCmd->arg[0]]->outputDisabled=(usbCmd->arg[1]>0);
-              wheel.analogAxes[usbCmd->arg[0]]->bitTrim=usbCmd->arg[2];
+              if ((usbCmd->arg[0]>=0)&&(usbCmd->arg[0]<7))
+              {
+                wheel.analogAxes[usbCmd->arg[0]]->outputDisabled=(usbCmd->arg[1]>0);
+                wheel.analogAxes[usbCmd->arg[0]]->bitTrim=usbCmd->arg[2];
+              }
             break;  
 
           //commands
@@ -703,8 +726,8 @@ void readAnalogAxes()
 
   if (fvaOut)
   {
-    wheel.analogAxes[AXIS_AUX3]->value=(wheel.axisWheel->velocity << 1) * wheel.ffbEngine.maxVelocityDamperC;
-    wheel.analogAxes[AXIS_AUX4]->value=(wheel.axisWheel->acceleration << 1)* wheel.ffbEngine.maxAccelerationInertiaC;
+    wheel.analogAxes[AXIS_AUX3]->value=constrain((int32_t)((wheel.axisWheel->velocity << 1) * wheel.ffbEngine.maxVelocityDamperC), -32767, 32767);
+    wheel.analogAxes[AXIS_AUX4]->value=constrain((int32_t)((wheel.axisWheel->acceleration << 1) * wheel.ffbEngine.maxAccelerationInertiaC), -32767, 32767);
     wheel.analogAxes[AXIS_AUX2]->value=force<<1;
   }
 }
@@ -1033,7 +1056,7 @@ void readButtons()
   #if defined(AFC_ON) && defined(AFC_BUTTON) && (AFC_BUTTON>0)
     if (bitRead(*((uint32_t *)d), AFC_BUTTON-1))
       autoFindCenter();
-    bitClear(wheel.buttons, settings.centerButton)
+    bitClear(wheel.buttons, AFC_BUTTON-1);
   #endif
 
   
@@ -1109,7 +1132,7 @@ void processSerial()
     Serial.print(F("\tValue: "));
     Serial.print(wheel.axisWheel->value);
     Serial.print(F(" ("));
-    Serial.print((int8_t)(wheel.axisWheel->value * (100.0 / 65534)) + 50);
+    Serial.print((int8_t)(((int32_t)wheel.axisWheel->value * 100) / 65534) + 50);
     Serial.print(F("%)\tV:"));
     Serial.print(wheel.axisWheel->velocity);
     Serial.print(F("\tA:"));
@@ -1140,30 +1163,42 @@ void processSerial()
       Serial.print(F("\tValue: "));
       Serial.print(wheel.analogAxes[axisInfo-1]->value);
       Serial.print(F(" ("));
-      Serial.print((int8_t)(wheel.analogAxes[axisInfo-1]->value * (100.0 / 65534)) + 50);
+      Serial.print((int8_t)(((int32_t)wheel.analogAxes[axisInfo-1]->value * 100) / 65534) + 50);
       Serial.println(F("%)"));
    
  }
 
   if (Serial.available())
   {
-      char cmd[16];
-      uint8_t cmdLength;
+      char line[48];
+      char* cmd;
+      char* p1;
+      char* p2;
+      char* p3;
+      uint8_t len;
       int32_t arg1,arg2,arg3;
     
-      arg1=-32768;
-      arg2=-32768;
-      arg3=-32768;
+      arg1=NOARG;
+      arg2=NOARG;
+      arg3=NOARG;
 
-      cmdLength=Serial.readBytesUntil(' ', cmd, 15);
-      cmd[cmdLength]=0;
+      //read a whole command line, then split it into a command and arguments.
+      //the command is terminated by a newline, arguments are separated by whitespace
+      len=Serial.readBytesUntil('\n', line, 47);
+      line[len]=0;
 
-      if (Serial.available())
-        arg1=Serial.parseInt(SKIP_WHITESPACE);
-      if (Serial.available())
-        arg2=Serial.parseInt(SKIP_WHITESPACE);
-      if (Serial.available())
-        arg3=Serial.parseInt(SKIP_WHITESPACE);
+      cmd=strtok(line, " \t\r");
+      if (!cmd)
+        return;
+      p1=strtok(NULL, " \t\r");
+      p2=strtok(NULL, " \t\r");
+      p3=strtok(NULL, " \t\r");
+      if (p1)
+        arg1=(int32_t)strtol(p1, NULL, 10);
+      if (p2)
+        arg2=(int32_t)strtol(p2, NULL, 10);
+      if (p3)
+        arg3=(int32_t)strtol(p3, NULL, 10);
 
      if (strcmp_P(cmd, PSTR("fvaout"))==0)
      {
@@ -1200,6 +1235,7 @@ void processSerial()
         if ((arg1>=0)&&(arg1<=32))
         {
           settings.centerButton=arg1-1;
+          centerButtonState=false;
         }
         Serial.print(F("Center button: "));
         Serial.println(settings.centerButton+1);
@@ -1207,7 +1243,7 @@ void processSerial()
 
      if (strcmp_P(cmd, PSTR("range"))==0)
      {
-        if (arg1>0)
+        if ((arg1>0)&&(arg1<=65535))
         {
           wheel.axisWheel->setRange(arg1);
         }
@@ -1383,7 +1419,7 @@ void processSerial()
      //Debounce
      if (strcmp_P(cmd, PSTR("debounce"))==0)
      {
-       if (arg1>=0)
+       if ((arg1>=0)&&(arg1<=255))
           settings.debounce=arg1;
        Serial.print(F("Debounce:"));
        Serial.println(settings.debounce);
@@ -1392,9 +1428,9 @@ void processSerial()
      //Endstop
      if (strcmp_P(cmd, PSTR("endstop"))==0)
      {
-       if (arg1>=0)
+       if ((arg1>=0)&&(arg1<=16383))
           settings.endstopOffset=arg1;
-       if (arg2>=0)
+       if ((arg2>0)&&(arg2<=32767))
           settings.endstopWidth=arg2;
        Serial.print(F("Endstop: offset:"));
        Serial.print(settings.endstopOffset);
@@ -1410,12 +1446,12 @@ void processSerial()
           autoFindCenter();
         else
           if (arg2<0)
-            autoFindCenter(arg1);
+            autoFindCenter((int16_t)arg1);
           else
             if (arg3<0)
-              autoFindCenter(arg1, arg2);
+              autoFindCenter((int16_t)arg1, (int16_t)arg2);
             else
-              autoFindCenter(arg1, arg2, arg3);
+              autoFindCenter((int16_t)arg1, (int16_t)arg2, (int16_t)arg3);
       }
 #endif
 
@@ -1427,7 +1463,7 @@ void processSerial()
 #endif     
 
 #ifdef ASHIFTER
-     if (strcmp_P(cmd, PSTR("ahsout"))==0)
+     if ((strcmp_P(cmd, PSTR("ahsout"))==0) || (strcmp_P(cmd, PSTR("ashout"))==0))
      {
         ashifter_out=!ashifter_out;
      }
@@ -1507,9 +1543,21 @@ void load(bool defaults)
     
   wheel.axisWheel->setRange(settingsE.range);
   
-  wheel.ffbEngine.maxVelocityDamperC=16384.0/settingsE.maxVelocityDamper;
-  wheel.ffbEngine.maxVelocityFrictionC=16384.0/settingsE.maxVelocityFriction;
-  wheel.ffbEngine.maxAccelerationInertiaC=16384.0/settingsE.maxAcceleration;
+  int16_t maxVD=settingsE.maxVelocityDamper;
+  int16_t maxVF=settingsE.maxVelocityFriction;
+  int16_t maxACC=settingsE.maxAcceleration;
+  if (maxVD<1)
+    maxVD=DEFAULT_MAX_VELOCITY;
+  if (maxVF<1)
+    maxVF=DEFAULT_MAX_VELOCITY;
+  if (maxACC<1)
+    maxACC=DEFAULT_MAX_ACCELERATION;
+
+  wheel.ffbEngine.maxVelocityDamperC=16384.0/maxVD;
+  wheel.ffbEngine.maxVelocityFrictionC=16384.0/maxVF;
+  wheel.ffbEngine.maxAccelerationInertiaC=16384.0/maxACC;
+
+  motor.setBitDepth(settingsE.ffbBD);
 
   Serial.println(F("Settings loaded"));
 }
@@ -1538,6 +1586,8 @@ void save()
       settingsE.axes[i].axisOutputDisabled=wheel.analogAxes[i]->outputDisabled;
     }
 
+    settingsE.ffbBD=motor.bitDepth;
+
     settingsE.maxVelocityDamper=round(16384.0/wheel.ffbEngine.maxVelocityDamperC);
     settingsE.maxVelocityFriction=round(16384.0/wheel.ffbEngine.maxVelocityFrictionC);
     settingsE.maxAcceleration=round(16384.0/wheel.ffbEngine.maxAccelerationInertiaC);
@@ -1549,6 +1599,8 @@ void save()
     Serial.println(F("Settings saved"));
 }
 
+//Note: runs instead of the main loop - no FFB and no HID reports until it
+//finishes (bounded by AFC_TIMEOUT). Same applies to load() at startup.
 void autoFindCenter(int16_t force, int16_t period, int16_t treshold)
 {
     uint8_t _state=1;
@@ -1569,9 +1621,18 @@ void autoFindCenter(int16_t force, int16_t period, int16_t treshold)
     initialPos=prevPos=GET_WHEEL_POS;
 
     prevTime=millis();
+    int32_t startTime=prevTime;
     while(_state)
     {
         currTime=millis();
+
+        if ((currTime-startTime)>AFC_TIMEOUT)
+        {
+          motor.setForce(0);
+          Serial.println(F("Error: timeout, no movement detected"));
+          return;
+        }
+
         if ((currTime-prevTime)>period)
         {
           pos=GET_WHEEL_POS;

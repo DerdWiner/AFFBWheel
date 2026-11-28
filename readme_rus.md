@@ -36,6 +36,7 @@
    - [digitalWriteFast](https://github.com/NicksonYap/digitalWriteFast)
    - [avdweb_AnalogReadFast](https://github.com/avandalen/avdweb_AnalogReadFast)
    - [Encoder](https://github.com/PaulStoffregen/Encoder)
+   - [TLE5010](https://github.com/vsulako/TLE5010) (понадобится только при использовании датчика TLE5010)
 3. Установите скачанные библиотеки:
    - 4.1. Загрузите библиотеку в виде *zip*.
    - 4.2. Откройте *Arduino IDE*, далее нажмите **Скетч > Подключить библиотеку > Добавить .ZIP библиотеку....** и выберите *zip* со скачанной библиотекой. [Инструкция на английском](https://docs.arduino.cc/software/ide-v1/tutorials/installing-libraries): <br>

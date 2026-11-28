@@ -370,7 +370,7 @@ static const uint8_t wheelHIDDescriptor[] PROGMEM = {
     0x47, 0xFF, 0x7F, 0, 0, //   Physical Maximum (32K)
     0x66, 0x03, 0x10,     //   Unit (1003h) (English Linear, Seconds)
     0x55, 0xFD,           //   Unit Exponent (FDh) (X10^-3 ==> Milisecond)
-    0x75, 0x20,           //   Report Size (32)
+    0x75, 0x10,           //   Report Size (16)
     0x95, 0x01,           //   Report Count (1)
     0x91, 0x02,           //   Output (Data,Var,Abs)
     0x66, 0x00, 0x00,     //  Unit (0)

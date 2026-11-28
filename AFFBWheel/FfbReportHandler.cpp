@@ -37,17 +37,17 @@ FfbReportHandler::~FfbReportHandler() {
 
 uint8_t FfbReportHandler::GetNextFreeEffect(void)
 {
-  if (nextEID == MAX_EFFECTS)
+  //effect IDs are 1..MAX_EFFECTS (0 is reserved)
+  if (nextEID > MAX_EFFECTS)
     return 0;
 
   uint8_t id = nextEID++;
 
   // Find the next free effect ID for next time
-  //nextEID=0;
-  while (gEffectStates[nextEID].state != 0)
+  while (nextEID <= MAX_EFFECTS)
   {
-    if (nextEID >= MAX_EFFECTS)
-      break;  // the last spot was taken
+    if (gEffectStates[nextEID].state == 0)
+      break;
     nextEID++;
   }
 
@@ -68,21 +68,26 @@ void FfbReportHandler::StartEffect(uint8_t id)
     return;
   gEffectStates[id].state = MEFFECTSTATE_PLAYING;
   gEffectStates[id].elapsedTime = 0;
+  //restart periodic phase from the offset set by SetPeriodic
+  gEffectStates[id].periodTime = gEffectStates[id].phaseOffset;
 }
 
 void FfbReportHandler::StopEffect(uint8_t id)
 {
   if (id > MAX_EFFECTS)
     return;
+  //stopping does not free the effect block, only BlockFree does
   gEffectStates[id].state &= ~MEFFECTSTATE_PLAYING;
-  pidBlockLoad.ramPoolAvailable += SIZE_EFFECT;
 }
 
 void FfbReportHandler::FreeEffect(uint8_t id)
 {
   if (id > MAX_EFFECTS)
     return;
+  if (gEffectStates[id].state == 0)
+    return;
   gEffectStates[id].state = 0;
+  pidBlockLoad.ramPoolAvailable += SIZE_EFFECT;
   if (id < nextEID)
     nextEID = id;
 }
@@ -98,8 +103,14 @@ void FfbReportHandler::FfbHandle_EffectOperation(USB_FFBReport_EffectOperation_O
 {
   if (data->operation == 1)
   { // Start
-    if (data->loopCount > 0) gEffectStates[data->effectBlockIndex].duration *= data->loopCount;
-    if (data->loopCount == 0xFF) gEffectStates[data->effectBlockIndex].duration = USB_DURATION_INFINITE;
+    volatile TEffectState* effect = &gEffectStates[data->effectBlockIndex];
+    if (data->loopCount == 0xFF)
+      effect->duration = USB_DURATION_INFINITE;
+    else if ((data->loopCount > 1) && (effect->duration != USB_DURATION_INFINITE))
+    {
+      int32_t d=(int32_t)effect->duration * data->loopCount;
+      effect->duration = (d >= USB_DURATION_INFINITE) ? USB_DURATION_INFINITE : (uint16_t)d;
+    }
     StartEffect(data->effectBlockIndex);
   }
   else if (data->operation == 2)
@@ -201,7 +212,7 @@ void FfbReportHandler::FfbHandle_SetEffect(USB_FFBReport_SetEffect_Output_Data_t
   switch (effect->effectType)
   {
       case USB_EFFECT_RAMP:
-        effect->periodC = 2.0 / effect->duration;
+        effect->periodC = effect->duration ? (2.0 / effect->duration) : 0.0;
         break;
       case USB_EFFECT_SINE:
         effect->periodC = 65535.0 / effect->period;
@@ -265,9 +276,12 @@ void FfbReportHandler::SetPeriodic(USB_FFBReport_SetPeriodic_Output_Data_t* data
   effect->offset = data->offset;
 
   effect->period = data->period;
-  effect->halfPeriod = data->period>>1;
+  if (effect->period==0)
+    effect->period=1;
+  effect->halfPeriod = effect->period>>1;
   
-  effect->periodTime=(uint32_t)data->period * data->phase * (1.0 / 36000);
+  effect->phaseOffset=(uint16_t)((uint32_t)data->period * data->phase * (1.0 / 36000));
+  effect->periodTime=effect->phaseOffset;
 
   switch (effect->effectType)
   {
@@ -319,8 +333,7 @@ void FfbReportHandler::FfbOnCreateNewEffect(USB_FFBReport_CreateNewEffect_Featur
 
 uint8_t* FfbReportHandler::FfbOnPIDPool()
 {
-  FreeAllEffects();
-
+  //pool query must not reset effects
   pidPoolReport.reportId = 7;
   pidPoolReport.ramPoolSize = MEMORY_SIZE;
   pidPoolReport.maxSimultaneousEffects = MAX_EFFECTS;
