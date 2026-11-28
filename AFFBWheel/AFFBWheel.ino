@@ -585,7 +585,11 @@ void processUsbCmd()
             break;
           case 11://set limits for analog axis
               if ((usbCmd->arg[0]>=0)&&(usbCmd->arg[0]<7))
-                wheel.analogAxes[usbCmd->arg[0]]->setLimits(usbCmd->arg[1], usbCmd->arg[2]); 
+              {
+                //reject inverted range: min>max would pin the axis
+                if (usbCmd->arg[1]<usbCmd->arg[2])
+                  wheel.analogAxes[usbCmd->arg[0]]->setLimits(usbCmd->arg[1], usbCmd->arg[2]);
+              }
             break;
           case 12://set center for analog axis
               if ((usbCmd->arg[0]>=0)&&(usbCmd->arg[0]<7))
@@ -634,13 +638,16 @@ void processUsbCmd()
                        wheel.ffbEngine.maxAccelerationInertiaC=16384.0/usbCmd->arg[1];
                      break;
                   case 3:
-                     settings.minForce=usbCmd->arg[1];
+                     if ((usbCmd->arg[1]>=0)&&(usbCmd->arg[1]<=16383))
+                       settings.minForce=usbCmd->arg[1];
                      break;
                   case 4:
-                     settings.maxForce=usbCmd->arg[1];
+                     if ((usbCmd->arg[1]>=0)&&(usbCmd->arg[1]<=16383))
+                       settings.maxForce=usbCmd->arg[1];
                      break;
                   case 5:
-                     settings.cutForce=usbCmd->arg[1];
+                     if ((usbCmd->arg[1]>=0)&&(usbCmd->arg[1]<=16383))
+                       settings.cutForce=usbCmd->arg[1];
                      break;
                   case 6:
                      motor.setBitDepth(usbCmd->arg[1]);
@@ -657,7 +664,10 @@ void processUsbCmd()
               if ((usbCmd->arg[0]>=0)&&(usbCmd->arg[0]<7))
               {
                 wheel.analogAxes[usbCmd->arg[0]]->outputDisabled=(usbCmd->arg[1]>0);
-                wheel.analogAxes[usbCmd->arg[0]]->bitTrim=usbCmd->arg[2];
+                //same 0..7 range as the serial 'axistrim' command; larger
+                //shifts are undefined on a 16-bit value
+                if ((usbCmd->arg[2]>=0)&&(usbCmd->arg[2]<8))
+                  wheel.analogAxes[usbCmd->arg[0]]->bitTrim=usbCmd->arg[2];
               }
             break;  
 
@@ -1710,9 +1720,11 @@ void save()
 
     settingsE.ffbBD=motor.bitDepth;
 
-    settingsE.maxVelocityDamper=round(16384.0/wheel.ffbEngine.maxVelocityDamperC);
-    settingsE.maxVelocityFriction=round(16384.0/wheel.ffbEngine.maxVelocityFrictionC);
-    settingsE.maxAcceleration=round(16384.0/wheel.ffbEngine.maxAccelerationInertiaC);
+    //constrained: with a misconfigured maxvd/maxvf/maxacc these round()
+    //values can exceed int16 and land in EEPROM as garbage
+    settingsE.maxVelocityDamper=constrain(round(16384.0/wheel.ffbEngine.maxVelocityDamperC),1L,32767L);
+    settingsE.maxVelocityFriction=constrain(round(16384.0/wheel.ffbEngine.maxVelocityFrictionC),1L,32767L);
+    settingsE.maxAcceleration=constrain(round(16384.0/wheel.ffbEngine.maxAccelerationInertiaC),1L,32767L);
     
     settingsE.checksum=settingsE.calcChecksum();
     

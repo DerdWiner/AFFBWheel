@@ -214,14 +214,14 @@ int16_t FfbEngine::envelope(volatile TEffectState* effect)
     if (effect->attackTime)
     if (effect->elapsedTime < effect->attackTime)
     {
-       return ffbsign(effect->magnitude) *(effect->attackLevel + (int32_t)(abs(effect->magnitude) - (int16_t)effect->attackLevel) * (int16_t)effect->elapsedTime * effect->attackTimeC);
+       return ffbsign(effect->magnitude) *(effect->attackLevel + (int32_t)(abs(effect->magnitude) - (int16_t)effect->attackLevel) * (int32_t)effect->elapsedTime * effect->attackTimeC);
     }
 
     if (effect->duration!=USB_DURATION_INFINITE)
     if (effect->fadeTime)
     if (effect->elapsedTime > effect->duration - effect->fadeTime)
     {
-       return ffbsign(effect->magnitude) * (effect->fadeLevel + (int32_t)(abs(effect->magnitude) - (int16_t)effect->fadeLevel) * (int16_t)(effect->duration-effect->elapsedTime) * effect->fadeTimeC);
+       return ffbsign(effect->magnitude) * (effect->fadeLevel + (int32_t)(abs(effect->magnitude) - (int16_t)effect->fadeLevel) * (int32_t)(effect->duration-effect->elapsedTime) * effect->fadeTimeC);
     }
 
     return effect->magnitude;
