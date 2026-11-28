@@ -234,6 +234,8 @@
 #define AFC_RANGE_FIX 1                         //range will be decreased by this value (in degrees), to prevent wheel kicking on limiters.
 #define AFC_BUTTON    0                         //Button # to start (1-32, 0 if not needed)
 #define AFC_TIMEOUT   60000                     //give up auto-find-center after this many milliseconds
+//#define AFC_DEBUG                             //print position/distance during auto-find-center (costs ~350 bytes flash)
+//#define DEBUG_TIMING                          //compile in the mainLoop timing instrumentation, 'timing' serial command shows per-stage times (costs ~500 bytes flash)
 
 //---------------------------Sanity checks-------------------------------
 /*

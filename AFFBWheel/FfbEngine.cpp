@@ -415,9 +415,21 @@ int16_t FfbEngine::frictionForce(volatile TEffectState*  effect, int16_t velocit
 
 int16_t applyGain(int32_t force, int16_t gain)
 {
-    //64-bit product: the summed force (up to (MAX_EFFECTS+1)*16383) times
-    //a gain of up to 32767 would overflow int32 and wrap around
-    int64_t f=(int64_t)force * gain;
-    f=constrain(f, -16383LL<<10, 16383LL<<10);
-    return (int16_t)(f >> 10);
+    //32-bit saturating math (avoids libgcc 64-bit helpers): the output is
+    //constrained to +/-16383, so any product of (16383<<10) or more has the
+    //same result after the shift. Saturating before multiplying keeps the
+    //product under (16383<<10), which fits in int32.
+    bool neg=(force<0)^(gain<0);
+    int32_t f=(force<0)?-force:force;
+    int32_t g=(gain<0)?-gain:gain;
+    const int32_t SAT=16383L<<10;
+
+    if (g==0)
+      return 0;
+
+    if (f>=SAT/g)      //product would saturate the constrained output
+      return neg?-16383:16383;
+
+    int32_t r=(f*g)>>10;
+    return (int16_t)(neg?-r:r);
 }

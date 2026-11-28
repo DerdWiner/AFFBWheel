@@ -34,9 +34,13 @@ void AxisWheel::setValue(int32_t rawValue_)
   if (td>0)
   {
     int16_t newVelocity;
-    //64-bit intermediate: the position delta can exceed what (delta<<15)
-    //allows in int32 after a long stall (e.g. AFC travel)
-    int32_t rawVelocity=(int32_t)(((int64_t)(absValue-lastPosition)<<15)/td);
+    //32-bit math with explicit sign: the position delta is a difference of
+    //two uint16 readings, so |delta|<=65535 and (delta<<15) fits in uint32;
+    //still correct after long stalls (unsigned td, see above)
+    int32_t d=(int32_t)absValue-(int32_t)lastPosition;
+    uint32_t ad=(d<0)?(uint32_t)(-d):(uint32_t)d;
+    int32_t mag=(int32_t)((ad<<15)/td);
+    int32_t rawVelocity=(d<0)?-mag:mag;
     newVelocity=filterVelocity->setValue(constrain(rawVelocity, -32767, 32767));
     lastPosition=absValue;
 

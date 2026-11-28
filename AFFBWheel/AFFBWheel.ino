@@ -373,6 +373,7 @@ void loop() {} //the main loop runs from setup()
 
 void mainLoop() {
 
+#ifdef DEBUG_TIMING
   uint16_t t[6];
 
   //Gathering data and measuring time
@@ -393,6 +394,7 @@ void mainLoop() {
         t[5]=micros();
       }
    else
+#endif
       {
         wheel.axisWheel->setValue(GET_WHEEL_POS);
         readAnalogAxes();
@@ -406,6 +408,7 @@ void mainLoop() {
 
   if ((uint16_t)(millis()-timerInfo)>1000)
   {
+#ifdef DEBUG_TIMING
       if (timing)
       {
 
@@ -426,6 +429,7 @@ void mainLoop() {
          loopCount=0;
          timerInfo=millis();
       }
+#endif
   }
   
   processSerial();
@@ -1110,7 +1114,7 @@ void readButtons()
   {
     Serial.print(F("Analog shifter X:"));
     Serial.print(x);
-    Serial.print(" Y:");
+    Serial.print(F(" Y:"));
     Serial.println(y);
   }
   
@@ -1243,29 +1247,63 @@ void processSerial()
   if (!lineReady)
     return;
 
-  char* cmd;
-  char* p1;
-  char* p2;
-  char* p3;
+  static char cmdBuf[24];
   int32_t arg1,arg2,arg3;
 
   arg1=NOARG;
   arg2=NOARG;
   arg3=NOARG;
 
-  //split the line into a command and arguments, arguments separated by whitespace
-  cmd=strtok(line, " \t");
-  if (!cmd)
+  //split the line into a command and up to 3 arguments, separated by
+  //whitespace. Hand-rolled instead of strtok()/strtol(): those drag in
+  //about 640 bytes of libc, which does not fit on the ATmega32U4.
+  char* q=line;
+  while (*q==' '||*q=='\t')
+    q++;
+  if (!*q)
     return;
-  p1=strtok(NULL, " \t");
-  p2=strtok(NULL, " \t");
-  p3=strtok(NULL, " \t");
-  if (p1)
-    arg1=(int32_t)strtol(p1, NULL, 10);
-  if (p2)
-    arg2=(int32_t)strtol(p2, NULL, 10);
-  if (p3)
-    arg3=(int32_t)strtol(p3, NULL, 10);
+
+  char* cmd=cmdBuf;
+  uint8_t ci=0;
+  while (*q!=' '&&*q!='\t'&&*q!=0)
+  {
+    if (ci<23)
+      cmdBuf[ci++]=*q;
+    q++;
+  }
+  cmdBuf[ci]=0;
+
+  for (uint8_t a=0;a<3;a++)
+  {
+    while (*q==' '||*q=='\t')
+      q++;
+    if (!*q)
+      break;
+
+    //parse one decimal number in place (no strtol)
+    bool neg=false;
+    if (*q=='-'||*q=='+')
+    {
+      neg=(*q=='-');
+      q++;
+    }
+    int32_t v=0;
+    while (*q>='0'&&*q<='9')
+    {
+      v=v*10+(*q-'0');
+      q++;
+    }
+    if (neg)
+      v=-v;
+
+    if (a==0) arg1=v;
+    else if (a==1) arg2=v;
+    else arg3=v;
+
+    //skip to the next whitespace
+    while (*q!=' '&&*q!='\t'&&*q!=0)
+      q++;
+  }
 
      //only one command per line, so a single else-if chain is enough
      if (strcmp_P(cmd, PSTR("fvaout"))==0)
@@ -1377,7 +1415,7 @@ void processSerial()
 
             Serial.print(F("Gain "));
             Serial.print(arg1);
-            Serial.print(" ");
+            Serial.print(F(" "));
             printEffect(arg1);
             Serial.print(F(": "));
             Serial.println(settings.gain[arg1]);
@@ -1405,7 +1443,7 @@ void processSerial()
           Serial.print(arg1);
           Serial.print(F(": "));
           Serial.print(wheel.analogAxes[arg1-1]->axisMin);
-          Serial.print(" ");
+          Serial.print(F(" "));
           Serial.println(wheel.analogAxes[arg1-1]->axisMax);
        }
      }
@@ -1730,15 +1768,17 @@ void afcStep()
     afc.dist=afc.pos-afc.prevPos;
     afc.prevPos=afc.pos;
 
-    //debug output
-    Serial.print("Pos:");
+    //debug output (compile-time switch: AFC_DEBUG in config.h)
+#ifdef AFC_DEBUG
+    Serial.print(F("Pos:"));
     Serial.print(afc.pos);
-    Serial.print("\tDist:");
+    Serial.print(F("\tDist:"));
     Serial.print(afc.dist);
-    Serial.print("\tTime:");
+    Serial.print(F("\tTime:"));
     Serial.print(currTime - afc.prevTime);
     
     Serial.println();
+#endif
 
     switch (afc.state)
     {
@@ -1747,7 +1787,7 @@ void afcStep()
           {
             motor.setForce(0);
             afc.active=false;
-            Serial.println("Error: FFB inverted!");
+            Serial.println(F("Error: FFB inverted!"));
             return;
           }
           
@@ -1756,7 +1796,7 @@ void afcStep()
             motor.setForce(0);
             
             afc.posMin=afc.pos;   
-            Serial.print("Min:");
+            Serial.print(F("Min:"));
             Serial.println(afc.posMin);
 
             motor.setForce(-afc.force);
@@ -1769,7 +1809,7 @@ void afcStep()
             motor.setForce(0);
 
             afc.posMax=afc.pos;   
-            Serial.print("Max:");
+            Serial.print(F("Max:"));
             Serial.println(afc.posMax);
             
             //calculate range
@@ -1778,12 +1818,12 @@ void afcStep()
             if (afc.range<2)
             {
               afc.active=false;
-              Serial.println("Error: no movement");
+              Serial.println(F("Error: no movement"));
               return;
             }
             
             #ifndef AFC_NORANGE
-            Serial.print("Range:");
+            Serial.print(F("Range:"));
             Serial.println(afc.range);
             wheel.axisWheel->setRange(afc.range);
             #endif
