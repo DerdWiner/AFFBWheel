@@ -743,6 +743,35 @@ Configuration in config.h:
 #define HAT_CLR_BTNS   	    //if this line is commented, selected buttons will continue to register presses along with hat switch
 ```
 
+### Seven-segment displays (NJU3718)
+
+Five seven-segment digits driven through one NJU3718 20-bit serial-to-parallel converter, **multiplexed**: all identical segments of the five digits share 8 chip outputs (a,b,c,d,e,f,g,dp), and the digits are enabled one at a time through 5 more outputs (transistor switches). The main loop latches one digit per pass, so a digit dwells for one loop period and the full frame refreshes at 100..400 Hz.
+
+To enable, uncomment `#define DISPLAY_NJU3718` in config.h.
+
+Wiring:
+- DATA/CLK/STB of the chip to Arduino pins `DISP_PIN_DATA/DISP_PIN_CLK/DISP_PIN_STB` (2, 3, 4 by default, as in the factory test script; these must not clash with button shift-register pins, the config check reports conflicts).
+- CLR only if actually wired: uncomment `#define DISP_PIN_CLR`.
+- each segment needs a current limiting resistor (220..470 ohm). Decoupling capacitors on the chip are recommended (see [Decoupling](#decoupling)).
+- the chip outputs are used active-low for segments (the chip sinks segment current); for digit switches that turn on with a HIGH output uncomment `#define DISP_DIGIT_ACTIVE_HIGH`.
+
+Output mapping is configurable: `DISP_SEG_BITS` (chip bits for segments a..dp) and `DISP_DIGIT_BITS` (chip bits for digits 1..5, left to right) in config.h. To find the mapping on a real wheel without reflashing:
+
+- `dispprobe <0..19>` - hold one chip output active (lit): look at the panel and note what it drives.
+- `dispprobe off` - leave probe mode.
+- `dispseg <0..7> <bit>` - remap segment (0=a,1=b,2=c,3=d,4=e,5=f,6=g,7=dp) to a chip bit.
+- `dispdigit <1..5> <bit>` - remap a digit (1=leftmost) to a chip bit.
+
+Put the final numbers into `DISP_SEG_BITS` / `DISP_DIGIT_BITS`.
+
+By default, displays show wheel angle in degrees (`DISP_SRC_DEFAULT` in config.h). Commands:
+
+- `dispmap <0..8>` - select what to show: 0-off, 1-wheel angle (degrees), 2-FFB force, 3-wheel velocity, 4-wheel acceleration, 5/6/7-accelerator/brake/clutch (%), 8-loops per second.
+- `dispnum <value>` - show a number, -9999..99999 (manual mode; automatic updates stop).
+- `disp <1..5> <char>` - set a single digit to 0-9 or a letter (A,b,C,d,E,F,H,J,L,n,o,P,r,S,t,u,U,y,-).
+
+For game telemetry (speed, RPM, gear - the wheel itself cannot see these), any PC application that can send serial lines can drive the displays, e.g. SimHub with a custom serial plugin sending `dispnum <value>` at 20-30 Hz over the existing serial connection.
+
 ### Auto find range and center.
 
 If your wheel has mechanical range limiters (mostly it is for factory-built wheels), you can enable automatic finding wheel range and center.

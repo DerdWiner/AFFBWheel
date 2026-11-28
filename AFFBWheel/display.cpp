@@ -1,0 +1,258 @@
+#include "display.h"
+
+#if defined(DISPLAY_NJU3718)
+
+//segment patterns: bit0=a, bit1=b, bit2=c, bit3=d, bit4=e, bit5=f, bit6=g, bit7=dp
+static uint8_t charPattern(char c)
+{
+  switch (c)
+  {
+    case '0': return 0b00111111;
+    case '1': return 0b00000110;
+    case '2': return 0b01011011;
+    case '3': return 0b01001111;
+    case '4': return 0b01100110;
+    case '5': return 0b01101101;
+    case '6': return 0b01111101;
+    case '7': return 0b00000111;
+    case '8': return 0b01111111;
+    case '9': return 0b01101111;
+    case '-': return 0b01000000;
+    case 'A': return 0b01110111;
+    case 'b': return 0b01111100;
+    case 'C': return 0b00111001;
+    case 'd': return 0b01011110;
+    case 'E': return 0b01111001;
+    case 'F': return 0b01110001;
+    case 'H': return 0b01110110;
+    case 'J': return 0b00011110;
+    case 'L': return 0b00111000;
+    case 'n': return 0b01010100;
+    case 'o': return 0b01011100;
+    case 'P': return 0b01110011;
+    case 'r': return 0b01010000;
+    case 'S': return 0b01101101;
+    case 't': return 0b01111000;
+    case 'u': return 0b00011100;
+    case 'U': return 0b00111100;
+    case 'y': return 0b01101110;
+    default:  return 0; //space and unsupported characters: blank
+  }
+}
+
+void Display::begin()
+{
+  pinModeFast(DISP_PIN_DATA, OUTPUT);
+  pinModeFast(DISP_PIN_CLK, OUTPUT);
+  pinModeFast(DISP_PIN_STB, OUTPUT);
+  digitalWriteFast(DISP_PIN_DATA, 0);
+  digitalWriteFast(DISP_PIN_CLK, 0);
+  digitalWriteFast(DISP_PIN_STB, 1);
+
+  #ifdef DISP_PIN_CLR
+    pinModeFast(DISP_PIN_CLR, OUTPUT);
+    digitalWriteFast(DISP_PIN_CLR, 0); //reset all latches
+    delay(1);
+    digitalWriteFast(DISP_PIN_CLR, 1);
+  #endif
+
+  for (uint8_t i=0;i<5;i++)
+    digits[i]=0;
+
+  refresh(); //latch the "everything off" word
+}
+
+void Display::step(AxisWheel* axis, Axis** analogAxes, int16_t force)
+{
+  loopCounter++;
+
+  //content: recompute at most once per DISP_UPDATE_PERIOD
+  uint32_t t=millis();
+  uint32_t dt=t-prevTime;
+  if (dt>=DISP_UPDATE_PERIOD)
+  {
+    if (dt>=1000)
+    {
+      loopsPerSec=(uint32_t)((loopCounter*1000u)/dt);
+      loopCounter=0;
+    }
+    if (!manual)
+      render(axis, analogAxes, force);
+    prevTime=t;
+  }
+
+  //multiplexing: one digit latched per main loop pass
+  refresh();
+  mux++;
+  if (mux>=5)
+    mux=0;
+}
+
+void Display::render(AxisWheel* axis, Axis** analogAxes, int16_t force)
+{
+  switch (source)
+  {
+    case DISP_SRC_ANGLE:
+      renderNumber(((int32_t)axis->value * axis->range) / 65534);
+      break;
+    case DISP_SRC_FORCE:
+      renderNumber(force);
+      break;
+    case DISP_SRC_VELOCITY:
+      renderNumber(axis->velocity);
+      break;
+    case DISP_SRC_ACCEL:
+      renderNumber(axis->acceleration);
+      break;
+    case DISP_SRC_ACC: //analogAxes indices: see AXIS_* in wheel.h
+    case DISP_SRC_BRAKE:
+    case DISP_SRC_CLUTCH:
+      renderNumber(((int32_t)analogAxes[source-DISP_SRC_ACC]->value * 100) / 65534 + 50);
+      break;
+    case DISP_SRC_LOOPS:
+      renderNumber((int32_t)loopsPerSec);
+      break;
+    default: //DISP_SRC_OFF
+      for (uint8_t i=0;i<5;i++)
+        digits[i]=0;
+  }
+}
+
+//right-aligned signed integer, leading zeros blank, [-9999..99999]
+void Display::renderNumber(int32_t value)
+{
+  bool neg=value<0;
+  uint32_t a;
+  if (neg)
+    a=(value<-9999)?9999:(uint32_t)(-value);
+  else
+    a=(value>99999)?99999:(uint32_t)value;
+
+  char buf[5]={' ',' ',' ',' ',' '};
+  int i=4;
+  if (a==0)
+    buf[4]='0';
+  while (a)
+  {
+    buf[i]=char('0'+(a%10));
+    i--;
+    a/=10;
+  }
+  if (neg && i>=0)
+    buf[i]='-';
+
+  for (i=0;i<5;i++)
+    digits[i]=charPattern(buf[i]);
+}
+
+void Display::setNumber(int32_t value)
+{
+  renderNumber(value);
+  manual=true;
+}
+
+void Display::setDigit(uint8_t digit, char c)
+{
+  if ((digit>=1)&&(digit<=5))
+  {
+    digits[digit-1]=charPattern(c);
+    manual=true;
+  }
+}
+
+void Display::setSource(uint8_t src)
+{
+  if (src<=DISP_SRC_LOOPS)
+  {
+    source=src;
+    manual=false;
+  }
+}
+
+bool Display::probe(uint8_t bit)
+{
+  if (bit<20)
+  {
+    probeBit=(int8_t)bit;
+    return true;
+  }
+  return false;
+}
+
+bool Display::setSegBit(uint8_t seg, uint8_t bit)
+{
+  if ((seg<8)&&(bit<20))
+  {
+    segBit[seg]=bit;
+    return true;
+  }
+  return false;
+}
+
+bool Display::setDigitBit(uint8_t digit, uint8_t bit)
+{
+  if ((digit>=1)&&(digit<=5)&&(bit<20))
+  {
+    digBit[digit-1]=bit;
+    return true;
+  }
+  return false;
+}
+
+void Display::refresh()
+{
+  //which outputs must be ACTIVE (lit) right now, and which of the used
+  //outputs are active-HIGH instead of the default active-LOW
+  uint32_t used=0, active=0, highActive=0;
+
+  if (probeBit>=0)
+  {
+    active=1UL<<probeBit;
+    used=active;
+  }
+  else
+  {
+    uint8_t pat=digits[mux];
+    for (uint8_t s=0;s<8;s++)
+    {
+      used |= 1UL<<segBit[s];
+      if (pat&(1UL<<s))
+        active |= 1UL<<segBit[s];
+    }
+    for (uint8_t d=0;d<5;d++)
+    {
+      used |= 1UL<<digBit[d];
+      #ifdef DISP_DIGIT_ACTIVE_HIGH
+        highActive |= 1UL<<digBit[d];
+      #endif
+    }
+    active |= 1UL<<digBit[mux]; //the multiplexer selects this digit
+  }
+
+  //every used output: active-normal -> LOW, inactive-normal -> HIGH,
+  //active-high: HIGH when active, LOW when inactive
+  uint32_t high = used & ~(active ^ highActive);
+  shiftWord(high);
+}
+
+void Display::shiftWord(uint32_t highBits)
+{
+  digitalWriteFast(DISP_PIN_STB, 0); //latches update on the rising edge at the end
+
+  //20 bits, MSB first (bit 19 leaves first and ends up at the farthest
+  //output P22, bit 0 stays at P1); the factory script drives DATA
+  //inverted, keep that convention: line LOW -> chip output HIGH.
+  //plain digitalWrite() for the data bit: digitalWriteFast needs a
+  //compile-time constant value, the CLK pause dominates anyway
+  for (int8_t i=19;i>=0;i--)
+  {
+    digitalWrite(DISP_PIN_DATA, !((highBits>>i)&1UL));
+    digitalWriteFast(DISP_PIN_CLK, 1);
+    delayMicroseconds(1);
+    digitalWriteFast(DISP_PIN_CLK, 0);
+  }
+
+  digitalWriteFast(DISP_PIN_STB, 1);
+}
+
+#endif

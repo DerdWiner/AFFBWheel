@@ -32,6 +32,10 @@ SOFTWARE.
 #include "motor.h"
 #include "settings.h"
 
+#if defined(DISPLAY_NJU3718)
+  #include "display.h"
+#endif
+
 #define AFFB_VER "1.0.2"
 
 //sentinel for "argument not provided" in serial commands
@@ -41,6 +45,10 @@ SOFTWARE.
 Wheel_ wheel;
 Motor motor;
 SettingsData settings;
+
+#if defined(DISPLAY_NJU3718)
+Display display;
+#endif
 
 int16_t force;
 
@@ -355,6 +363,11 @@ void setup() {
   
   //motor setup
   motor.begin();
+
+  //display setup
+  #if defined(DISPLAY_NJU3718)
+    display.begin();
+  #endif
   
   //load settings
   load();
@@ -405,6 +418,10 @@ void mainLoop() {
       }
 
   loopCount++;
+
+  #if defined(DISPLAY_NJU3718)
+    display.step(wheel.axisWheel, wheel.analogAxes, force);
+  #endif
 
   if ((uint16_t)(millis()-timerInfo)>1000)
   {
@@ -1259,6 +1276,7 @@ void processSerial()
 
   static char cmdBuf[24];
   int32_t arg1,arg2,arg3;
+  char* tok1=nullptr; //raw second token: for char/string args (e.g. 'off')
 
   arg1=NOARG;
   arg2=NOARG;
@@ -1290,8 +1308,12 @@ void processSerial()
     if (!*q)
       break;
 
-    //parse one decimal number in place (no strtol)
+    if (a==1) tok1=q;
+
+    //parse one decimal number in place (no strtol); a token that does
+    //not start with digits is not an int32 argument
     bool neg=false;
+    const char* digitsStart=q;
     if (*q=='-'||*q=='+')
     {
       neg=(*q=='-');
@@ -1306,9 +1328,12 @@ void processSerial()
     if (neg)
       v=-v;
 
-    if (a==0) arg1=v;
-    else if (a==1) arg2=v;
-    else arg3=v;
+    if (digitsStart!=q) //only digits consumed
+    {
+      if (a==0) arg1=v;
+      else if (a==1) arg2=v;
+      else arg3=v;
+    }
 
     //skip to the next whitespace
     while (*q!=' '&&*q!='\t'&&*q!=0)
@@ -1570,6 +1595,63 @@ void processSerial()
        Serial.print(F(" width:"));
        Serial.println(settings.endstopWidth);
      }
+
+#if defined(DISPLAY_NJU3718)
+      //displays:
+      //dispnum <value>      - show a number [-9999..99999] (manual mode)
+      //disp <1..5> <char>   - set one digit to 0-9 or a letter (manual mode)
+      //dispmap [0..8]       - print/set automatic source (see config.h)
+     else if (strcmp_P(cmd, PSTR("dispnum"))==0)
+     {
+        if (arg1!=NOARG)
+          display.setNumber(arg1);
+        Serial.println(F("Display: manual number"));
+     }
+
+     else if (strcmp_P(cmd, PSTR("disp"))==0)
+     {
+        if ((arg1>=1)&&(arg1<=5)&&tok1)
+        {
+          char c=(strlen(tok1)==1)?tok1[0]:(char)('0'+constrain(arg2,0,9));
+          display.setDigit((uint8_t)arg1, c);
+        }
+        Serial.println(F("Display: manual digit"));
+     }
+
+     else if (strcmp_P(cmd, PSTR("dispmap"))==0)
+     {
+        if ((arg1>=0)&&(arg1<=8))
+          display.setSource((uint8_t)arg1);
+        Serial.print(F("Display source: "));
+        Serial.println(display.getSource());
+     }
+
+      //hardware mapping discovery (see display.h):
+      //dispprobe <0..19>     - hold one chip output active (lit)
+      //dispprobe off         - leave probe mode
+      //dispseg <0..7> <bit>  - remap segment a,g..dp (0..7) to chip bit
+      //dispdigit <1..5> <bit>- remap digit (1=left) to chip bit
+     else if (strcmp_P(cmd, PSTR("dispprobe"))==0)
+     {
+        if (tok1&&strcmp_P(tok1, PSTR("off"))==0)
+          display.probeOff();
+        else if (arg1!=NOARG)
+          display.probe((uint8_t)arg1);
+        Serial.println(F("Display: probe"));
+     }
+
+     else if (strcmp_P(cmd, PSTR("dispseg"))==0)
+     {
+        if ((arg1!=NOARG)&&(arg2!=NOARG))
+          Serial.println(display.setSegBit((uint8_t)arg1,(uint8_t)arg2)?F("Display: seg mapped"):F("Display: bad seg/bit"));
+     }
+
+     else if (strcmp_P(cmd, PSTR("dispdigit"))==0)
+     {
+        if ((arg1!=NOARG)&&(arg2!=NOARG))
+          Serial.println(display.setDigitBit((uint8_t)arg1,(uint8_t)arg2)?F("Display: digit mapped"):F("Display: bad digit/bit"));
+     }
+#endif
 
 #ifdef AFC_ON
       //Auto find center (runs in background now, see afcStart/afcStep)

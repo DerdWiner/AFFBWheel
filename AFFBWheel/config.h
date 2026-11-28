@@ -212,6 +212,40 @@
 #define HAT_BTN_RIGHT  16
 #define HAT_CLR_BTNS   //clear buttons state
 
+//----------------------------Displays-----------------------------------
+//Five seven-segment displays of the factory wheel behind one NJU3718
+//20-bit serial-to-parallel converter, MULTIPLEXED: identical segments of
+//all digits share 8 outputs, digits are enabled one at a time through 5
+//more outputs. Details and runtime probing: see display.h.
+//#define DISPLAY_NJU3718
+
+#define DISP_PIN_DATA  2    //to DATA of the chip (as in the factory test script)
+#define DISP_PIN_CLK   3    //to CLK
+#define DISP_PIN_STB   4    //to STB
+//#define DISP_PIN_CLR  8   //to CLR; uncomment only if CLR is actually wired
+
+//chip bit (0..19, position in the 20-bit word, MSB-first) for each
+//segment a,b,c,d,e,f,g,dp:
+#define DISP_SEG_BITS    {0, 1, 2, 3, 4, 5, 6, 7}
+//chip bits enabling digit 1 (leftmost) .. 5 (rightmost); these are the
+//transistor switch outputs - confirm on the panel with `dispprobe <bit>`
+//and fix the order with `dispdigit <1..5> <bit>`, then set it here:
+#define DISP_DIGIT_BITS  {12, 13, 14, 15, 8}
+
+//uncomment if the digit switches turn on with a HIGH chip output
+//(source followers); default is active-LOW like the segments
+//#define DISP_DIGIT_ACTIVE_HIGH
+
+//content update period in ms. Digit multiplexing runs on every main loop
+//pass; this only sets how often the displayed VALUE changes
+#define DISP_UPDATE_PERIOD 50
+
+//what to show by default:
+//0-off, 1-wheel angle (deg), 2-FFB force (raw), 3-wheel velocity (raw),
+//4-wheel acceleration (raw), 5/6/7-accel/brake/clutch (%), 8-loops per second
+//(changeable on the fly with `dispmap` command)
+#define DISP_SRC_DEFAULT 1
+
 //----------------------------FFB settings-------------------------------
 //#define MOTOR_ENABLE_PIN      5  //if is set, selected pin will output 1 when FFB is active and 0 otherwise.
 
@@ -314,6 +348,16 @@ namespace cfgcheck {
       ;
   #else // BT_MCP23017 / BT_PCF857x use shared I2C pins, BT_NONE uses none
     constexpr uint32_t buttonsPins = 0u;
+  #endif
+
+  #ifdef DISPLAY_NJU3718
+    constexpr uint32_t displayPins = cfgBit(DISP_PIN_DATA) | cfgBit(DISP_PIN_CLK) | cfgBit(DISP_PIN_STB)
+      #ifdef DISP_PIN_CLR
+        | cfgBit(DISP_PIN_CLR)
+      #endif
+      ;
+  #else
+    constexpr uint32_t displayPins = 0u;
   #endif
 
   constexpr uint32_t auxPins =
@@ -420,6 +464,14 @@ static_assert(cfgcheck::popcount(cfgcheck::auxPins) == cfgcheck::auxCount, "conf
   static_assert(cfgcheck::popcount(cfgcheck::listMask(cfgcheck::bmCols, sizeof(cfgcheck::bmCols)) | cfgcheck::listMask(cfgcheck::bmRows, sizeof(cfgcheck::bmRows))) == (int)(sizeof(cfgcheck::bmCols) + sizeof(cfgcheck::bmRows)), "config.h: BM_COL_PINS/BM_ROW_PINS must be distinct");
 #endif
 
+#ifdef DISPLAY_NJU3718
+  #ifdef DISP_PIN_CLR
+    static_assert(cfgcheck::popcount(cfgcheck::displayPins) == 4, "config.h: display DATA/CLK/STB/CLR pins must be distinct");
+  #else
+    static_assert(cfgcheck::popcount(cfgcheck::displayPins) == 3, "config.h: display DATA/CLK/STB pins must be distinct");
+  #endif
+#endif
+
 // pins of different parts of the configuration must not overlap
 static_assert((cfgcheck::i2cPins & cfgcheck::reservedPins) == 0u, "config.h: I2C pins conflict with motor PWM / SPI / TLE5010 clock pins");
 static_assert((cfgcheck::steerPins & (cfgcheck::reservedPins | cfgcheck::i2cPins)) == 0u, "config.h: steering sensor pins conflict with motor/SPI/I2C pins");
@@ -427,3 +479,4 @@ static_assert((cfgcheck::pedalsPins & (cfgcheck::reservedPins | cfgcheck::i2cPin
 static_assert((cfgcheck::buttonsPins & (cfgcheck::reservedPins | cfgcheck::i2cPins | cfgcheck::steerPins | cfgcheck::pedalsPins)) == 0u, "config.h: button pins conflict with other configured pins");
 static_assert((cfgcheck::auxPins & (cfgcheck::reservedPins | cfgcheck::i2cPins | cfgcheck::steerPins | cfgcheck::pedalsPins | cfgcheck::buttonsPins)) == 0u, "config.h: AUX axis pins conflict with other configured pins");
 static_assert((cfgcheck::optPins & (cfgcheck::reservedPins | cfgcheck::i2cPins | cfgcheck::steerPins | cfgcheck::pedalsPins | cfgcheck::buttonsPins | cfgcheck::auxPins)) == 0u, "config.h: optional feature pins (APB/ASHIFTER/DPB/BM) conflict with other configured pins");
+static_assert((cfgcheck::displayPins & (cfgcheck::reservedPins | cfgcheck::i2cPins | cfgcheck::steerPins | cfgcheck::pedalsPins | cfgcheck::buttonsPins | cfgcheck::auxPins)) == 0u, "config.h: display pins conflict with other configured pins");
