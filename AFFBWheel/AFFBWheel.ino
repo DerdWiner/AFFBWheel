@@ -942,6 +942,13 @@ void readButtons()
   
 #if BUTTONS_TYPE == BT_74HC165
 
+  #if defined(DISPLAY_NJU3718)
+    //the factory 74HC03 gate4 drives SH/LD as NAND(display DATA, QH1).
+    //holding display DATA low keeps that gate released during our own
+    //load pulse, so PL control is conflict-free (open-drain gate)
+    digitalWriteFast(DISP_PIN_DATA, 0);
+  #endif
+
   #ifdef HC165_PIN_PL
     digitalWriteFast(HC165_PIN_PL,1);  
   #else

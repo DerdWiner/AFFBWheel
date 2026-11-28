@@ -26,9 +26,9 @@
 
 //---------------------------Steering axis-------------------------------
 //different types of wheel sensor. Choose only one!
-#define STEER_TYPE ST_ENCODER
+//#define STEER_TYPE ST_ENCODER
 //#define STEER_TYPE ST_TLE5010
-//#define STEER_TYPE ST_AS5600
+#define STEER_TYPE ST_AS5600
 //#define STEER_TYPE ST_MLX90316
 
 //settings for encoder
@@ -53,18 +53,20 @@
 #define STEER_TM_RATIO_DIV       1   //Division factor
 
 //---------------------------I2C----------------------------------------
-//bitbang I2С pins - for MCP23017 and ADS1015
+//bitbang I2С pins - AS5600 on the steering axis (pedal ADCs when added)
+//pro micro: pins 2/3 are SDA/SCL on the ATmega32U4 as well
 #define I2C_PIN_SDA   2  //any free pins
-#define I2C_PIN_SCL   7
+#define I2C_PIN_SCL   3
 
 #define I2C_DELAY 1
 //---------------------------analog axes---------------------------
 //aux analog axes pins
 //If aux axis is not needed, comment out corresponding line.
-#define PIN_AUX1    A3
-#define PIN_AUX2    A8
-#define PIN_AUX3    A6
-#define PIN_AUX4    A7
+//pedals are not wired yet and no aux axes on this build -> all off
+//#define PIN_AUX1    A3
+//#define PIN_AUX2    A8
+//#define PIN_AUX3    A6
+//#define PIN_AUX4    A7
 
 
 //different ways of connecting pedals. Choose only one!
@@ -147,10 +149,16 @@
 
 
 //settings for 74HC165
-#define HC165_PIN_SCK     15
-#define HC165_PIN_DATA1   2          //pin for DATA#1
-#define HC165_PIN_DATA2   7          //pin for DATA#2
-#define HC165_PIN_PL      3          //pin for PL (comment this line if using RC to omit PL line)
+//factory wheel: two 165s cascaded QH(2nd)->SER(1st), buttons read on the
+//QH pin of the first one -> single data line (DATA1). DATA2 pin is kept
+//declared but left unwired; those 8 "buttons" just stay released.
+#define HC165_PIN_SCK     7
+#define HC165_PIN_DATA1   14         //pin for DATA#1 = QH of first 165
+#define HC165_PIN_DATA2   16         //pin for DATA#2 (not connected on cascade)
+#define HC165_PIN_PL      15         //pin for PL (comment this line if using RC to omit PL line)
+//NB: on the factory board SH/LD is also driven by the 74HC03 NAND gate.
+//Drive PL from the MCU as configured here and do NOT tie the chip CLK to
+//the NJU display clock line: give the 165s their own SCK (pin 7).
 
 //settings for CD4021
 #define CD4021_PIN_SCK     15
@@ -220,11 +228,11 @@
 //Row 1: three single digits, panel labels 11,12,13.
 //Row 2: two double digits, panel labels 21,22,23,24.
 //Details and runtime probing: see display.h.
-//#define DISPLAY_NJU3718
+#define DISPLAY_NJU3718
 
-#define DISP_PIN_DATA  2    //to DATA of the chip (as in the factory test script)
-#define DISP_PIN_CLK   3    //to CLK
-#define DISP_PIN_STB   4    //to STB
+#define DISP_PIN_DATA  4    //to DATA of the chip (NJU pin 15; also gate4 4A net)
+#define DISP_PIN_CLK   5    //to CLK (via the factory 74HC03 inverter, gate3 input)
+#define DISP_PIN_STB   6    //to STB
 //#define DISP_PIN_CLR  8   //to CLR; uncomment only if CLR is actually wired
 
 //chip bit (0..19, position in the 20-bit word, MSB-first) for each
@@ -255,7 +263,9 @@
 #define DISP_SRC_DEFAULT 1
 
 //----------------------------FFB settings-------------------------------
-//#define MOTOR_ENABLE_PIN      5  //if is set, selected pin will output 1 when FFB is active and 0 otherwise.
+//L298N: ENA and ENB tied together and wired here. The pin goes 1 while
+//FFB is on and 0 otherwise, so a disabled FFB fully de-energizes the H-bridge.
+#define MOTOR_ENABLE_PIN      8
 
 //default FFB PWM bitdepth
 #define DEFAULT_FFB_BITDEPTH  9   //15.6 KHz
