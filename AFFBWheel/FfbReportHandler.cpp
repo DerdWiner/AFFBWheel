@@ -104,13 +104,18 @@ void FfbReportHandler::FfbHandle_EffectOperation(USB_FFBReport_EffectOperation_O
   if (data->operation == 1)
   { // Start
     volatile TEffectState* effect = &gEffectStates[data->effectBlockIndex];
+    //loop scale applies to this playback only: always derive the duration
+    //from the base duration set by SetEffect, so repeated Start does not
+    //compound the scaling
     if (data->loopCount == 0xFF)
       effect->duration = USB_DURATION_INFINITE;
-    else if ((data->loopCount > 1) && (effect->duration != USB_DURATION_INFINITE))
+    else if (data->loopCount > 1)
     {
-      int32_t d=(int32_t)effect->duration * data->loopCount;
+      int32_t d=(int32_t)effect->baseDuration * data->loopCount;
       effect->duration = (d >= USB_DURATION_INFINITE) ? USB_DURATION_INFINITE : (uint16_t)d;
     }
+    else
+      effect->duration = effect->baseDuration;
     StartEffect(data->effectBlockIndex);
   }
   else if (data->operation == 2)
@@ -199,6 +204,7 @@ void FfbReportHandler::FfbHandle_SetEffect(USB_FFBReport_SetEffect_Output_Data_t
   volatile TEffectState* effect = &gEffectStates[data->effectBlockIndex];
 
   effect->duration = data->duration;
+  effect->baseDuration = data->duration;
   effect->directionX = data->directionX;
   effect->directionY = data->directionY;
   effect->effectType = data->effectType;
@@ -228,11 +234,14 @@ void FfbReportHandler::FfbHandle_SetEffect(USB_FFBReport_SetEffect_Output_Data_t
 
   if (effect->fadeTime || effect->attackTime)
   {
+    //clamp so (duration - attackTime) cannot wrap around
+    if (effect->attackTime > effect->duration)
+      effect->attackTime = effect->duration;
     if (effect->fadeTime > effect->duration - effect->attackTime)
       effect->fadeTime = effect->duration - effect->attackTime;
   
-     effect->fadeTimeC=1.0/effect->fadeTime;
-     effect->attackTimeC=1.0/effect->attackTime;
+     effect->fadeTimeC=effect->fadeTime ? (1.0/effect->fadeTime) : 0.0;
+     effect->attackTimeC=effect->attackTime ? (1.0/effect->attackTime) : 0.0;
   }
  
 }
@@ -247,11 +256,16 @@ void FfbReportHandler::SetEnvelope(USB_FFBReport_SetEnvelope_Output_Data_t* data
   if (effect->fadeTime || effect->attackTime)
   {
     if (effect->duration)
-    if (effect->fadeTime > effect->duration - effect->attackTime)
-      effect->fadeTime = effect->duration - effect->attackTime;
+    {
+      //clamp so (duration - attackTime) cannot wrap around
+      if (effect->attackTime > effect->duration)
+        effect->attackTime = effect->duration;
+      if (effect->fadeTime > effect->duration - effect->attackTime)
+        effect->fadeTime = effect->duration - effect->attackTime;
+    }
   
-    effect->attackTimeC=1.0/effect->attackTime;
-    effect->fadeTimeC=1.0/effect->fadeTime;
+    effect->attackTimeC=effect->attackTime ? (1.0/effect->attackTime) : 0.0;
+    effect->fadeTimeC=effect->fadeTime ? (1.0/effect->fadeTime) : 0.0;
   }
 
 }
@@ -355,6 +369,18 @@ uint8_t* FfbReportHandler::FfbOnPIDStatus()
 void FfbReportHandler::FfbOnUsbData(uint8_t* data, uint16_t len)
 {
   uint8_t effectId = data[1]; // effectBlockIndex is always the second byte.
+
+  //reports that address an effect slot (SetEffect, SetEnvelope, SetCondition,
+  //SetPeriodic, SetConstantForce, SetRampForce, EffectOperation) must carry a
+  //valid effect index (1..MAX_EFFECTS, 0 is reserved). Without this check a
+  //malformed report would read/write past the end of gEffectStates[].
+  //BlockFree (11) is excluded: it handles 0xFF = "free all" itself.
+  if (((data[0] >= 1) && (data[0] <= 6)) || (data[0] == 10))
+  {
+    if ((effectId == 0) || (effectId > MAX_EFFECTS))
+      return;
+  }
+
   switch (data[0])    // reportID
   {
     case 1:

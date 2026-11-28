@@ -116,8 +116,8 @@ void HID_::RecvFfbReport() {
   if (AvailableReport() > 0) {
     uint8_t out_ffbdata[64];
     memset(out_ffbdata, 0, sizeof(out_ffbdata));
-    uint16_t len = USB_Recv(HID_ENDPOINT_OUT, &out_ffbdata, 64);
-    if (len >= 0) {
+    int16_t len = USB_Recv(HID_ENDPOINT_OUT, &out_ffbdata, 64);
+    if (len > 0) {
       ffbReportHandler.FfbOnUsbData(out_ffbdata, len);
     }
   }

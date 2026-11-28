@@ -214,8 +214,9 @@ typedef struct {
   uint8_t directionX; // angle (0=0 .. 255=360deg)
   uint8_t directionY; // angle (0=0 .. 255=360deg)
   uint16_t elapsedTime;
-  uint16_t duration;
-  
+  uint16_t duration;      //current playback duration (loop scale applied)
+  uint16_t baseDuration;  //duration as set by SetEffect, before loop scaling
+
   int16_t magnitude;
 
   int16_t offset;

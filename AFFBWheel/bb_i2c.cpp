@@ -288,7 +288,12 @@ void ADS7828_BBI2C::begin(uint8_t addr)
 
 int16_t ADS7828_BBI2C::readADC(uint8_t channel)
 {
-    uint8_t cmd = 0b10000100 | (channel<<4);  //1 000 01 00 (single-ended, channel, int ref off/ad on)
+    //command byte: SD(bit7)=1 single-ended, channel select in bits 6-4 uses
+    //the datasheet mux table (A1A0 = input pair, A2 = side of the pair), not
+    //binary channel encoding: CH0..CH7 -> 000,100,001,101,010,110,011,111.
+    //PD bits (3-2) = 01: internal reference off, converter on between conversions.
+    static const uint8_t chSel[8] = {0x00, 0x40, 0x10, 0x50, 0x20, 0x60, 0x30, 0x70};
+    uint8_t cmd = 0x84 | chSel[channel & 0x07];
     uint16_t data=0;
     uint16_t* pData=&data;
 

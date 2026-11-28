@@ -65,6 +65,8 @@ int16_t FfbEngine::calculateForce(AxisWheel* axis)
   if (timeDiff>1000)
     timeDiff=1000;
 
+  uint8_t lastPlaying=0;
+
   for (uint8_t id = 0; id <= MAX_EFFECTS; id++)
   {
     effect = &ffbReportHandler->gEffectStates[id];
@@ -82,6 +84,8 @@ int16_t FfbEngine::calculateForce(AxisWheel* axis)
       {
         if (effect->duration != USB_DURATION_INFINITE)
           effect->elapsedTime += timeDiff;
+
+        lastPlaying=id;
 
         //ignore effects with unknown type (invalid value from the host)
         if ((effect->effectType < USB_EFFECT_CONSTANT) || (effect->effectType > USB_EFFECT_FRICTION))
@@ -138,6 +142,10 @@ int16_t FfbEngine::calculateForce(AxisWheel* axis)
       }  
     }
   }
+
+  //PID spec: bit7 of the PID status effectBlockIndex = an effect is playing,
+  //low bits = index of the most recently played effect
+  ffbReportHandler->pidState.effectBlockIndex = lastPlaying ? (uint8_t)(lastPlaying | 0x80) : 0;
 
   //actuators disabled
   if (!(ffbReportHandler->pidState.status & 2 ) || (!totalForce))
@@ -407,7 +415,9 @@ int16_t FfbEngine::frictionForce(volatile TEffectState*  effect, int16_t velocit
 
 int16_t applyGain(int32_t force, int16_t gain)
 {
-    force=force * gain;
-    force=constrain(force, -16383L<<10, 16383L<<10);
-    return force >> 10;
+    //64-bit product: the summed force (up to (MAX_EFFECTS+1)*16383) times
+    //a gain of up to 32767 would overflow int32 and wrap around
+    int64_t f=(int64_t)force * gain;
+    f=constrain(f, -16383LL<<10, 16383LL<<10);
+    return (int16_t)(f >> 10);
 }
