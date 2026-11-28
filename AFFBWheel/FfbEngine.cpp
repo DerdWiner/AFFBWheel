@@ -26,7 +26,12 @@
 #include "HIDReportType.h"
 
 FfbEngine::FfbEngine() {
+  settings=nullptr;
   prevTime=millis();
+}
+
+void FfbEngine::SetSettings(SettingsData* settings_) {
+  settings=settings_;
 }
 
 //advance a uint16_t ms time field without wrapping around
@@ -44,6 +49,9 @@ void FfbEngine::SetFfb(FfbReportHandler* reporthandler) {
 //returns 15-bit force value in range [-16384..16384]
 int16_t FfbEngine::calculateForce(AxisWheel* axis)
 {
+  if (!ffbReportHandler || !settings)
+    return 0;
+
   int32_t totalForce = 0;
   int32_t tmpForce;
 
@@ -111,7 +119,7 @@ int16_t FfbEngine::calculateForce(AxisWheel* axis)
         }
         
         //applying effect gains
-        if ((effect->gain==0)||(settings.gain[effect->effectType]==0))
+        if ((effect->gain==0)||(settings->gain[effect->effectType]==0))
           tmpForce = 0;
         else
         {
@@ -119,8 +127,8 @@ int16_t FfbEngine::calculateForce(AxisWheel* axis)
           if (effect->gain!=255)
             tmpForce = ((int32_t)tmpForce * (effect->gain+1)) >> 8;
 
-          if (settings.gain[effect->effectType]!=1024)
-            tmpForce = applyGain(tmpForce, settings.gain[effect->effectType]);
+          if (settings->gain[effect->effectType]!=1024)
+            tmpForce = applyGain(tmpForce, settings->gain[effect->effectType]);
 
           tmpForce = constrain(tmpForce, -16383, 16383);
         }
@@ -136,15 +144,15 @@ int16_t FfbEngine::calculateForce(AxisWheel* axis)
     return 0;
 
   //applying global gains
-  if ((ffbReportHandler->deviceGain==0) || (settings.gain[GAIN_TOTAL]==0))
+  if ((ffbReportHandler->deviceGain==0) || (settings->gain[GAIN_TOTAL]==0))
     return 0;
   else
   {
     if (ffbReportHandler->deviceGain!=255)
       totalForce = (totalForce * (ffbReportHandler->deviceGain +1)) >> 8;
 
-    if (settings.gain[GAIN_TOTAL]!=1024)
-      totalForce = applyGain(totalForce, settings.gain[GAIN_TOTAL]);
+    if (settings->gain[GAIN_TOTAL]!=1024)
+      totalForce = applyGain(totalForce, settings->gain[GAIN_TOTAL]);
   }
 
   return constrain(totalForce, -16383, 16383);

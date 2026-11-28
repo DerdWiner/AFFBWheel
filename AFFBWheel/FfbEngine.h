@@ -49,12 +49,11 @@
 //exactly once and the name cannot clash with macros from other headers.
 inline int ffbsign(int x) { return (x > 0) - (x < 0); }
 
-extern SettingsData settings;
-
 class FfbEngine {
   public:
     FfbEngine();
     void SetFfb(FfbReportHandler* reporthandler);
+    void SetSettings(SettingsData* settings_);
     FfbReportHandler* ffbReportHandler;
     
     int16_t calculateForce(AxisWheel* axis);
@@ -78,6 +77,7 @@ class FfbEngine {
     float maxVelocityDamperC, maxVelocityFrictionC, maxAccelerationInertiaC;
     
   private:
+    SettingsData* settings; //runtime gains, set with SetSettings() before use
     uint32_t prevTime; //ms, unsigned wrap-safe
 };
 

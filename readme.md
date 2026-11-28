@@ -150,7 +150,8 @@ If you need deadzones at edges, just set axis limits less than actual limits.
 Deadzone does not apply if axis have no center set (autocenter=1).
 
 - `axisdisable <axis>`  
-Enable/disable axis output.  
+`axisdisable <axis> <0|1>`  
+Enable/disable axis output. If a value is given, 1 disables and 0 enables the output. Without a value, the command toggles the current state.  
 Axis with disabled output will report permanent minimum value (0%).
 
 - `axistrim <axis>`  
@@ -749,6 +750,8 @@ If your wheel has mechanical range limiters (mostly it is for factory-built whee
 It works like this: 
 Wheel will move counter-clockwise until it reaches one limiter, then it turns back clockwise until reaching another limiter.  
 When limiters will stop it's movement, corresponding limits will be determined, new values of range and center position calculated, and then wheel will return to center.
+
+The procedure runs in the background: axis, button and USB reports keep working while the wheel searches for the limiters. Only FFB effects are paused during the search.
 
 Do not enable it on if you do not have limiters: wheel will rotate endlessly in search of limiter.
 

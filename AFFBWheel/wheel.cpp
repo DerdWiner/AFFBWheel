@@ -6,6 +6,7 @@ Wheel_::Wheel_(void)
   HID().AppendDescriptor(&node);
   
   ffbEngine.SetFfb(&HID().ffbReportHandler);
+  ffbEngine.SetSettings(&settings);
 
   axisWheel=new AxisWheel();
 

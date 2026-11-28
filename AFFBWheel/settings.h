@@ -27,6 +27,11 @@ struct SettingsData
     int16_t endstopWidth;    
 };    
 
+//runtime settings, defined in the main sketch.
+//Modules that need them receive a pointer (see FfbEngine::SetSettings)
+//instead of relying on declarations scattered across headers.
+extern SettingsData settings;
+
 //all settings
 class SettingsEEPROM{
   public:
