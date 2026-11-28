@@ -1650,6 +1650,19 @@ void processSerial()
        Serial.println(settings.debounce);
      }
 
+     #if defined(HC165_PL_READ)
+     //btns - print the raw 32-bit button word as hex and 16 bits, for
+     //bench mapping of physical buttons to bits (PL-read scan)
+     else if (strcmp_P(cmd, PSTR("btns"))==0)
+     {
+       Serial.print(F("Buttons: 0x"));
+       Serial.println(wheel.buttons, HEX);
+       for (uint8_t b=0;b<16;b++)
+         Serial.print((wheel.buttons>>b)&1);
+       Serial.println();
+     }
+     #endif
+
      //Endstop
      else if (strcmp_P(cmd, PSTR("endstop"))==0)
      {
