@@ -245,69 +245,69 @@
  * group is allowed.
  */
 namespace cfgcheck {
-  constexpr uint32_t bit(int pin) { return (pin >= 0 && pin < 32) ? (1u << pin) : 0u; }
+  constexpr uint32_t cfgBit(int pin) { return (pin >= 0 && pin < 32) ? (1UL << pin) : 0u; }
   constexpr int popcount(uint32_t v) { return v ? ((int)(v & 1u) + popcount(v >> 1)) : 0; }
-  constexpr uint32_t listMask(const uint8_t* l, uint8_t n) { return n ? (listMask(l + 1, n - 1) | bit(*l)) : 0u; }
+  constexpr uint32_t listMask(const uint8_t* l, uint8_t n) { return n ? (listMask(l + 1, n - 1) | cfgBit(*l)) : 0u; }
 
   // pins reserved by the board / FFB driver
-  constexpr uint32_t motorPins = bit(9) | bit(10) // Timer1 OC1A/OC1B -> BTS7960 L_PWM/R_PWM
+  constexpr uint32_t motorPins = cfgBit(9) | cfgBit(10) // Timer1 OC1A/OC1B -> BTS7960 L_PWM/R_PWM
     #ifdef MOTOR_ENABLE_PIN
-      | bit(MOTOR_ENABLE_PIN)
+      | cfgBit(MOTOR_ENABLE_PIN)
     #endif
     ;
 
   #if (STEER_TYPE == ST_TLE5010) || (STEER_TYPE == ST_MLX90316) || (PEDALS_TYPE == PT_MCP3204_SPI)
-    constexpr uint32_t spiPins = bit(14) | bit(15) | bit(16); // hardware SPI MISO/SCK/MOSI
+    constexpr uint32_t spiPins = cfgBit(14) | cfgBit(15) | cfgBit(16); // hardware SPI MISO/SCK/MOSI
   #else
     constexpr uint32_t spiPins = 0u;
   #endif
 
   #if STEER_TYPE == ST_TLE5010
-    constexpr uint32_t tleClockPins = bit(5); // 4 MHz clock output for TLE5010
+    constexpr uint32_t tleClockPins = cfgBit(5); // 4 MHz clock output for TLE5010
   #else
     constexpr uint32_t tleClockPins = 0u;
   #endif
 
   #if (STEER_TYPE == ST_AS5600) || (PEDALS_TYPE == PT_ADS1015) || (PEDALS_TYPE == PT_ADS7828) || (BUTTONS_TYPE == BT_MCP23017) || (BUTTONS_TYPE == BT_PCF857x)
-    constexpr uint32_t i2cPins = bit(I2C_PIN_SDA) | bit(I2C_PIN_SCL);
+    constexpr uint32_t i2cPins = cfgBit(I2C_PIN_SDA) | cfgBit(I2C_PIN_SCL);
   #else
     constexpr uint32_t i2cPins = 0u;
   #endif
 
   #if STEER_TYPE == ST_ENCODER
-    constexpr uint32_t steerPins = bit(ENCODER_PIN1) | bit(ENCODER_PIN2);
+    constexpr uint32_t steerPins = cfgBit(ENCODER_PIN1) | cfgBit(ENCODER_PIN2);
   #elif STEER_TYPE == ST_TLE5010
-    constexpr uint32_t steerPins = bit(TLE5010_PIN_CS);
+    constexpr uint32_t steerPins = cfgBit(TLE5010_PIN_CS);
   #elif STEER_TYPE == ST_MLX90316
-    constexpr uint32_t steerPins = bit(MLX90316_PIN_CS);
+    constexpr uint32_t steerPins = cfgBit(MLX90316_PIN_CS);
   #else // ST_AS5600 uses shared I2C pins
     constexpr uint32_t steerPins = 0u;
   #endif
 
   #if PEDALS_TYPE == PT_INTERNAL
-    constexpr uint32_t pedalsPins = bit(PIN_ACC) | bit(PIN_BRAKE) | bit(PIN_CLUTCH);
+    constexpr uint32_t pedalsPins = cfgBit(PIN_ACC) | cfgBit(PIN_BRAKE) | cfgBit(PIN_CLUTCH);
   #elif PEDALS_TYPE == PT_HC164
-    constexpr uint32_t pedalsPins = bit(MP_HC164_PIN_ADATA) | bit(MP_HC164_PIN_SCK);
+    constexpr uint32_t pedalsPins = cfgBit(MP_HC164_PIN_ADATA) | cfgBit(MP_HC164_PIN_SCK);
   #elif PEDALS_TYPE == PT_MCP3204_4W
     // MOSI and MISO may intentionally share one pin (4-wire variants v2/v3)
-    constexpr uint32_t pedalsPins = bit(MCP3204_4W_PIN_SCK) | bit(MCP3204_4W_PIN_MOSI)
-      | (MCP3204_4W_PIN_MISO == MCP3204_4W_PIN_MOSI ? 0u : bit(MCP3204_4W_PIN_MISO));
+    constexpr uint32_t pedalsPins = cfgBit(MCP3204_4W_PIN_SCK) | cfgBit(MCP3204_4W_PIN_MOSI)
+      | (MCP3204_4W_PIN_MISO == MCP3204_4W_PIN_MOSI ? 0u : cfgBit(MCP3204_4W_PIN_MISO));
   #elif PEDALS_TYPE == PT_MCP3204_SPI
-    constexpr uint32_t pedalsPins = bit(MCP3204_PIN_CS);
+    constexpr uint32_t pedalsPins = cfgBit(MCP3204_PIN_CS);
   #else // PT_ADS1015 / PT_ADS7828 use shared I2C pins
     constexpr uint32_t pedalsPins = 0u;
   #endif
 
   #if BUTTONS_TYPE == BT_74HC165
-    constexpr uint32_t buttonsPins = bit(HC165_PIN_SCK) | bit(HC165_PIN_DATA1) | bit(HC165_PIN_DATA2)
+    constexpr uint32_t buttonsPins = cfgBit(HC165_PIN_SCK) | cfgBit(HC165_PIN_DATA1) | cfgBit(HC165_PIN_DATA2)
       #ifdef HC165_PIN_PL
-        | bit(HC165_PIN_PL)
+        | cfgBit(HC165_PIN_PL)
       #endif
       ;
   #elif BUTTONS_TYPE == BT_CD4021B
-    constexpr uint32_t buttonsPins = bit(CD4021_PIN_SCK) | bit(CD4021_PIN_DATA1) | bit(CD4021_PIN_DATA2)
+    constexpr uint32_t buttonsPins = cfgBit(CD4021_PIN_SCK) | cfgBit(CD4021_PIN_DATA1) | cfgBit(CD4021_PIN_DATA2)
       #ifdef CD4021_PIN_PL
-        | bit(CD4021_PIN_PL)
+        | cfgBit(CD4021_PIN_PL)
       #endif
       ;
   #else // BT_MCP23017 / BT_PCF857x use shared I2C pins, BT_NONE uses none
@@ -316,16 +316,16 @@ namespace cfgcheck {
 
   constexpr uint32_t auxPins =
     #ifdef PIN_AUX1
-      bit(PIN_AUX1) |
+      cfgBit(PIN_AUX1) |
     #endif
     #ifdef PIN_AUX2
-      bit(PIN_AUX2) |
+      cfgBit(PIN_AUX2) |
     #endif
     #ifdef PIN_AUX3
-      bit(PIN_AUX3) |
+      cfgBit(PIN_AUX3) |
     #endif
     #ifdef PIN_AUX4
-      bit(PIN_AUX4) |
+      cfgBit(PIN_AUX4) |
     #endif
     0u;
 
@@ -354,10 +354,10 @@ namespace cfgcheck {
 
   constexpr uint32_t optPins =
     #ifdef APB
-      bit(APB_PIN) |
+      cfgBit(APB_PIN) |
     #endif
     #ifdef ASHIFTER
-      bit(ASHIFTER_PINX) | bit(ASHIFTER_PINY) |
+      cfgBit(ASHIFTER_PINX) | cfgBit(ASHIFTER_PINY) |
     #endif
     #ifdef DPB
       listMask(dpbList, sizeof(dpbList)) |
