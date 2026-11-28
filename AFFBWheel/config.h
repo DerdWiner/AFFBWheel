@@ -213,10 +213,13 @@
 #define HAT_CLR_BTNS   //clear buttons state
 
 //----------------------------Displays-----------------------------------
-//Five seven-segment displays of the factory wheel behind one NJU3718
+//Seven seven-segment digits of the factory wheel behind one NJU3718
 //20-bit serial-to-parallel converter, MULTIPLEXED: identical segments of
-//all digits share 8 outputs, digits are enabled one at a time through 5
-//more outputs. Details and runtime probing: see display.h.
+//all digits share 8 outputs (P1..P8), the digits sit in two rows and are
+//enabled one at a time through transistor switches on other outputs.
+//Row 1: three single digits, panel labels 11,12,13.
+//Row 2: two double digits, panel labels 21,22,23,24.
+//Details and runtime probing: see display.h.
 //#define DISPLAY_NJU3718
 
 #define DISP_PIN_DATA  2    //to DATA of the chip (as in the factory test script)
@@ -225,12 +228,17 @@
 //#define DISP_PIN_CLR  8   //to CLR; uncomment only if CLR is actually wired
 
 //chip bit (0..19, position in the 20-bit word, MSB-first) for each
-//segment a,b,c,d,e,f,g,dp:
+//segment a,b,c,d,e,f,g,dp. From the factory test script comment bit i
+//drives chip output P(i+1), and segments a..dp are listed as the first
+//eight frame bits => P1..P8, i.e. bits 0..7 (verify with `dispprobe`)
 #define DISP_SEG_BITS    {0, 1, 2, 3, 4, 5, 6, 7}
-//chip bits enabling digit 1 (leftmost) .. 5 (rightmost); these are the
-//transistor switch outputs - confirm on the panel with `dispprobe <bit>`
-//and fix the order with `dispdigit <1..5> <bit>`, then set it here:
-#define DISP_DIGIT_BITS  {12, 13, 14, 15, 8}
+//chip bits enabling digits 1..7 in panel reading order:
+// 1..3 = row 1 single digits (labels 11,12,13), 4..7 = row 2 (21,22,23,24).
+//From the test.ino comment: label "11"=P12=bit 11, "12"=P11=bit 10,
+//"13"=P9=bit 8, "21"=P16=bit 15, "22"=P15=bit 14, "23"=P14=bit 13,
+//"24"=P13=bit 12. Confirm each with `dispprobe <bit>`, fix the order
+//with `dispdigit <1..7> <bit>`, then keep the result here:
+#define DISP_DIGIT_BITS  {11, 10, 8, 15, 14, 13, 12}
 
 //uncomment if the digit switches turn on with a HIGH chip output
 //(source followers); default is active-LOW like the segments

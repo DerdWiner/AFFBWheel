@@ -56,7 +56,7 @@ void Display::begin()
     digitalWriteFast(DISP_PIN_CLR, 1);
   #endif
 
-  for (uint8_t i=0;i<5;i++)
+  for (uint8_t i=0;i<DISP_DIGITS;i++)
     digits[i]=0;
 
   refresh(); //latch the "everything off" word
@@ -84,7 +84,7 @@ void Display::step(AxisWheel* axis, Axis** analogAxes, int16_t force)
   //multiplexing: one digit latched per main loop pass
   refresh();
   mux++;
-  if (mux>=5)
+  if (mux>=DISP_DIGITS)
     mux=0;
 }
 
@@ -113,25 +113,28 @@ void Display::render(AxisWheel* axis, Axis** analogAxes, int16_t force)
       renderNumber((int32_t)loopsPerSec);
       break;
     default: //DISP_SRC_OFF
-      for (uint8_t i=0;i<5;i++)
+      for (uint8_t i=0;i<DISP_DIGITS;i++)
         digits[i]=0;
   }
 }
 
-//right-aligned signed integer, leading zeros blank, [-9999..99999]
+//right-aligned signed integer across all 7 positions (row 1 catches the
+//high digits of long values), leading zeros blank, [-999999..9999999]
 void Display::renderNumber(int32_t value)
 {
   bool neg=value<0;
   uint32_t a;
   if (neg)
-    a=(value<-9999)?9999:(uint32_t)(-value);
+    a=(value<-999999)?999999:(uint32_t)(-value);
   else
-    a=(value>99999)?99999:(uint32_t)value;
+    a=(value>9999999)?9999999:(uint32_t)value;
 
-  char buf[5]={' ',' ',' ',' ',' '};
-  int i=4;
+  char buf[DISP_DIGITS];
+  for (uint8_t i=0;i<DISP_DIGITS;i++)
+    buf[i]=' ';
+  int i=DISP_DIGITS-1;
   if (a==0)
-    buf[4]='0';
+    buf[i]='0';
   while (a)
   {
     buf[i]=char('0'+(a%10));
@@ -141,7 +144,7 @@ void Display::renderNumber(int32_t value)
   if (neg && i>=0)
     buf[i]='-';
 
-  for (i=0;i<5;i++)
+  for (i=0;i<DISP_DIGITS;i++)
     digits[i]=charPattern(buf[i]);
 }
 
@@ -153,7 +156,7 @@ void Display::setNumber(int32_t value)
 
 void Display::setDigit(uint8_t digit, char c)
 {
-  if ((digit>=1)&&(digit<=5))
+  if ((digit>=1)&&(digit<=DISP_DIGITS))
   {
     digits[digit-1]=charPattern(c);
     manual=true;
@@ -191,7 +194,7 @@ bool Display::setSegBit(uint8_t seg, uint8_t bit)
 
 bool Display::setDigitBit(uint8_t digit, uint8_t bit)
 {
-  if ((digit>=1)&&(digit<=5)&&(bit<20))
+  if ((digit>=1)&&(digit<=DISP_DIGITS)&&(bit<20))
   {
     digBit[digit-1]=bit;
     return true;
@@ -219,7 +222,7 @@ void Display::refresh()
       if (pat&(1UL<<s))
         active |= 1UL<<segBit[s];
     }
-    for (uint8_t d=0;d<5;d++)
+    for (uint8_t d=0;d<DISP_DIGITS;d++)
     {
       used |= 1UL<<digBit[d];
       #ifdef DISP_DIGIT_ACTIVE_HIGH
@@ -240,7 +243,7 @@ void Display::shiftWord(uint32_t highBits)
   digitalWriteFast(DISP_PIN_STB, 0); //latches update on the rising edge at the end
 
   //20 bits, MSB first (bit 19 leaves first and ends up at the farthest
-  //output P22, bit 0 stays at P1); the factory script drives DATA
+  //output P20, bit 0 stays at P1); the factory script drives DATA
   //inverted, keep that convention: line LOW -> chip output HIGH.
   //plain digitalWrite() for the data bit: digitalWriteFast needs a
   //compile-time constant value, the CLK pause dominates anyway

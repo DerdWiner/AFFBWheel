@@ -1598,8 +1598,8 @@ void processSerial()
 
 #if defined(DISPLAY_NJU3718)
       //displays:
-      //dispnum <value>      - show a number [-9999..99999] (manual mode)
-      //disp <1..5> <char>   - set one digit to 0-9 or a letter (manual mode)
+      //dispnum <value>      - show a number [-999999..9999999] (manual mode)
+      //disp <1..7> <char>   - set one digit to 0-9 or a letter (manual mode)
       //dispmap [0..8]       - print/set automatic source (see config.h)
      else if (strcmp_P(cmd, PSTR("dispnum"))==0)
      {
@@ -1630,7 +1630,7 @@ void processSerial()
       //dispprobe <0..19>     - hold one chip output active (lit)
       //dispprobe off         - leave probe mode
       //dispseg <0..7> <bit>  - remap segment a,g..dp (0..7) to chip bit
-      //dispdigit <1..5> <bit>- remap digit (1=left) to chip bit
+      //dispdigit <1..7> <bit>- remap digit (1=row 1 left) to chip bit
      else if (strcmp_P(cmd, PSTR("dispprobe"))==0)
      {
         if (tok1&&strcmp_P(tok1, PSTR("off"))==0)
