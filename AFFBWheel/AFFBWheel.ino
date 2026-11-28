@@ -308,21 +308,14 @@ void setup() {
   //setup buttons
   #if (BUTTONS_TYPE == BT_74HC165)
     pinMode(HC165_PIN_SCK, OUTPUT);
-    #ifdef HC165_PL_READ
-      //factory wheel: button bits come back on the PL net (gate4 open-drain
-      //reporting NOT(QH1) while display DATA is released). The pin mostly
-      //sits as input with the internal pull-up holding the net high; it is
-      //only driven low for the parallel-load pulses on SH/LD.
-      pinMode(HC165_PIN_PL, INPUT_PULLUP);
-      digitalWrite(HC165_PIN_PL, LOW); //mode-change output for the load pulses
-      #ifdef DISPLAY_NJU3718
-        pinModeFast(DISP_PIN_DATA, INPUT_PULLUP); //release the DATA net high
-      #endif
-    #else
-      pinMode(HC165_PIN_DATA1, INPUT_PULLUP);
+    pinMode(HC165_PIN_DATA1, INPUT_PULLUP);
+    #ifdef HC165_PIN_DATA2
       pinMode(HC165_PIN_DATA2, INPUT_PULLUP);
-      #ifdef HC165_PIN_PL
-        pinMode(HC165_PIN_PL, OUTPUT);
+    #endif
+    #ifdef HC165_PIN_PL
+      pinMode(HC165_PIN_PL, OUTPUT);
+      #ifdef HC165_CLK_SHARED
+        digitalWrite(HC165_PIN_PL, LOW); //keep the 165s loaded until first scan
       #endif
     #endif
   #endif
@@ -954,24 +947,21 @@ void readButtons()
   
 #if BUTTONS_TYPE == BT_74HC165
 
-  #ifdef HC165_PL_READ
-    //factory wheel: no button-data wire. Sequence (see config.h):
-    //release display DATA high -> gate4 stops sinking the PL net;
-    //drive PL low briefly -> parallel-load both 165s;
-    //PL pin back to input -> the net now reads NOT(QH1);
-    //16 clocks on the shared CLK, sampling PL before each clock pair
-    //(same timing convention as the legacy DATA1 path below);
-    //PL driven low again at the end to load the next frame.
-    pinModeFast(DISP_PIN_DATA, INPUT_PULLUP); //release the DATA net
+  #ifdef HC165_CLK_SHARED
+    //factory wheel via the onboard HC03 (see config.h): holding display
+    //DATA low releases gate4's output on the SH/LD net, so the parallel
+    //load line is entirely ours; button bits come back on DATA1 from HC03
+    //leg 11 (4Y = NOT(QH1), active-LOW = pressed), clocked together with
+    //the display on the shared CLK. The 16 clocks shift zeros through the
+    //NJU, harmless: display.step() latches a full fresh frame right after
+    digitalWriteFast(DISP_PIN_DATA, 0);
 
-    pinMode(HC165_PIN_PL, OUTPUT);            //load pulse
-    digitalWrite(HC165_PIN_PL, LOW);
-    pinMode(HC165_PIN_PL, INPUT_PULLUP);
+    digitalWriteFast(HC165_PIN_PL,1);  //shift mode: loads, then shifts
 
     i=0x80;
     do
     {
-      if (!digitalReadFast(HC165_PIN_PL))
+      if (!digitalReadFast(HC165_PIN_DATA1))
          d[0]|=i;
 
       digitalWriteFast(HC165_PIN_SCK, 1);
@@ -981,7 +971,7 @@ void readButtons()
     i=0x80;
     do
     {
-      if (!digitalReadFast(HC165_PIN_PL))
+      if (!digitalReadFast(HC165_PIN_DATA1))
          d[1]|=i;
 
       digitalWriteFast(HC165_PIN_SCK, 1);
@@ -989,23 +979,9 @@ void readButtons()
 
     } while(i>>=1);
 
-    //PL is still an input here; hold it low so the 165s sit loaded with the
-    //next frame until the next scan releases it again
-    pinMode(HC165_PIN_PL, OUTPUT);
-    digitalWrite(HC165_PIN_PL, LOW);
-
-    //the 16 clocks shifted zeros into the NJU: harmless, its outputs follow
-    //the shift register only at the STB latch, and display.step() latches a
-    //full fresh frame right after readButtons() in the main loop
+    digitalWriteFast(HC165_PIN_PL,0);  //hold loaded state between scans
 
   #else
-
-  #if defined(DISPLAY_NJU3718)
-    //the factory 74HC03 gate4 drives SH/LD as NAND(display DATA, QH1).
-    //holding display DATA low keeps that gate released during our own
-    //load pulse, so PL control is conflict-free (open-drain gate)
-    digitalWriteFast(DISP_PIN_DATA, 0);
-  #endif
 
   #ifdef HC165_PIN_PL
     digitalWriteFast(HC165_PIN_PL,1);  
@@ -1043,7 +1019,7 @@ void readButtons()
     digitalWriteFast(HC165_PIN_PL,0);  
   #endif
 
-  #endif //HC165_PL_READ
+  #endif //HC165_CLK_SHARED
 
 
 #endif
@@ -1650,9 +1626,9 @@ void processSerial()
        Serial.println(settings.debounce);
      }
 
-     #if defined(HC165_PL_READ)
-     //btns - print the raw 32-bit button word as hex and 16 bits, for
-     //bench mapping of physical buttons to bits (PL-read scan)
+     #if defined(HC165_CLK_SHARED)
+     //btns - print the raw button word as hex and 16 bits, for
+     //bench mapping of physical buttons (factory HC03 button path)
      else if (strcmp_P(cmd, PSTR("btns"))==0)
      {
        Serial.print(F("Buttons: 0x"));

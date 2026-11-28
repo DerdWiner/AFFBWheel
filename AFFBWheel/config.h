@@ -149,17 +149,13 @@
 
 
 //settings for 74HC165
-//factory wheel: two 165s cascaded QH(2nd)->SER(1st). There is NO separate
-//button data wire in the six-wire harness: button bits come back on the PL
-//net through factory 74HC03 gate4 (PL = NOT(display DATA AND QH1)). With
-//display DATA released high, the net is simply NOT(QH1): HC165_PL_READ mode
-//below reads them there. DATA1/DATA2 pins do not exist on the factory wheel.
-//the 165 clock is shared with the NJU display clock (both on the factory
-//74HC03 gate3 output): with DISPLAY_NJU3718 on, HC165_PIN_SCK is redefined
-//below to DISP_PIN_CLK, button reads are clocked together with the display.
+//factory wheel: the HC03 on the wheel board exposes a native 165 interface,
+//see the DISPLAY_NJU3718 block below (SCK via shared display clock, DATA
+//from HC03 leg 11, PL to HC03 leg 13). DATA1/DATA2 defaults below apply to
+//standalone boards only; with DISPLAY_NJU3718 they are redefined/removed.
 #define HC165_PIN_SCK     7          //standalone boards only
-#define HC165_PIN_DATA1   14         //standalone boards only (factory wheel has none)
-#define HC165_PIN_DATA2   16         //standalone boards only (factory wheel has none)
+#define HC165_PIN_DATA1   14         //standalone boards only
+#define HC165_PIN_DATA2   16         //standalone boards only
 #define HC165_PIN_PL      15         //pin for PL (comment this line if using RC to omit PL line)
 
 //settings for CD4021
@@ -238,28 +234,31 @@
 //#define DISP_PIN_CLR  8   //to CLR; uncomment only if CLR is actually wired
 
 #ifdef DISPLAY_NJU3718
-  //factory wheel: only six wires come from the housing - VCC, GND and
-  //DATA, CLK, STB, PL. There is no button-data wire at all: the 165 bits
-  //come back on the PL net via factory 74HC03 gate4, PL = NOT(DATA AND QH1).
-  //Releasing display DATA high makes that net NOT(QH1), so a button read is:
-  //DATA released (input, the board's ~5k pull-up holds it high), PL pin
-  //driven low for a moment to parallel-load both 165s, PL pin back to input
-  //(the net floats high via gate4's off state plus pull-up; add an external
-  //4.7-10k to 5V at our side if the board turns out to have none on that
-  //net), 16 clocks on the shared CLK while reading PL, then PL driven low
-  //again to load the next frame. Those 16 clocks also clock zeros through
-  //the NJU shift register, which is harmless: its outputs only update on
-  //the STB latch at the end of the display's own 20-bit frame, refreshed
+  //factory wheel: the HC03 chip on the wheel board gives the Arduino a
+  //native 74HC165 interface (datasheet pinning of gate4: 12=4A input,
+  //11=4Y open-drain output, 13=4B input):
+  //  SCK  -> HC03 leg 9  (gate3 input; 3B=VCC => inverter buffer;
+  //          3Y(8) drives the shared CLK of the NJU display and both 165s;
+  //          our DISP_PIN_CLK is wired to the same line -> shift shared)
+  //  DATA <- HC03 leg 11 (4Y = NOT(12*13) = NOT(QH1) while display DATA is
+  //          released high; open-drain with the board's ~5k pull-up ->
+  //          active-LOW = pressed, exactly what the stock scan expects;
+  //          needs its own wire to HC165_PIN_DATA1 below)
+  //  PL   -> HC03 leg 13 (4B input, also wired to PIC RA5 which is removed;
+  //          driving it low loads both 165s, high = shift; the gate output
+  //          helper on 11 is released whenever our display DATA is low)
+  //The 16 clocks shift zeros through the NJU, harmless: its outputs only
+  //update on the STB latch, and display.step() writes a full fresh frame
   //right after every readButtons() call.
   #undef HC165_PIN_SCK
   #define HC165_PIN_SCK DISP_PIN_CLK
   #define HC165_CLK_SHARED
-  #ifndef HC165_PIN_PL
-    #error "config.h: factory wheel buttons need HC165_PIN_PL wired to the PL net"
-  #endif
   #undef HC165_PIN_DATA1
-  #undef HC165_PIN_DATA2
-  #define HC165_PL_READ
+  #define HC165_PIN_DATA1 21         //Pro Micro pin wired to HC03 leg 11 (20=A2 is taken by pedals)
+  #undef HC165_PIN_DATA2             //single cascade data line only
+  #ifndef HC165_PIN_PL
+    #error "config.h: factory wheel buttons need HC165_PIN_PL wired to HC03 leg 13"
+  #endif
 #endif
 
 //chip bit (0..19, position in the 20-bit word, MSB-first) for each
@@ -381,10 +380,10 @@ namespace cfgcheck {
 
   #if BUTTONS_TYPE == BT_74HC165
     constexpr uint32_t buttonsPins =
-      #ifdef HC165_PL_READ
-        0u //SCK is the display CLK pin by design; DATA comes on the PL net
-      #elif defined(HC165_CLK_SHARED)
-        cfgBit(HC165_PIN_DATA1) | cfgBit(HC165_PIN_DATA2)
+      #ifdef HC165_CLK_SHARED
+        //SCK is the display CLK pin by design (not a conflict), DATA comes
+        //from HC03 leg 11, DATA2 does not exist on the factory wheel
+        cfgBit(HC165_PIN_DATA1)
       #else
         cfgBit(HC165_PIN_SCK) | cfgBit(HC165_PIN_DATA1) | cfgBit(HC165_PIN_DATA2)
       #endif
@@ -479,14 +478,10 @@ namespace cfgcheck {
 #endif
 
 #if BUTTONS_TYPE == BT_74HC165
-  #ifdef HC165_PL_READ
-    static_assert(cfgcheck::popcount(cfgcheck::buttonsPins) == 1, "config.h: factory PL-read needs exactly the PL pin (SCK shared with display by design)");
+  #if defined(HC165_CLK_SHARED)
+    static_assert(cfgcheck::popcount(cfgcheck::buttonsPins) == 2, "config.h: factory wheel needs exactly DATA1 (HC03 leg 11) and PL (leg 13) pins (SCK shared with display by design)");
   #elif defined(HC165_PIN_PL)
-    #ifdef HC165_CLK_SHARED
-      static_assert(cfgcheck::popcount(cfgcheck::buttonsPins) == 3, "config.h: 74HC165 DATA1/DATA2/PL pins must be distinct (SCK shared with display)");
-    #else
-      static_assert(cfgcheck::popcount(cfgcheck::buttonsPins) == 4, "config.h: 74HC165 SCK/DATA1/DATA2/PL pins must be distinct");
-    #endif
+    static_assert(cfgcheck::popcount(cfgcheck::buttonsPins) == 4, "config.h: 74HC165 SCK/DATA1/DATA2/PL pins must be distinct");
   #else
     static_assert(cfgcheck::popcount(cfgcheck::buttonsPins) == 3, "config.h: 74HC165 SCK/DATA1/DATA2 pins must be distinct");
   #endif
