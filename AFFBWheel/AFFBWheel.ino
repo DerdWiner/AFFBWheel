@@ -1599,7 +1599,7 @@ void processSerial()
 #if defined(DISPLAY_NJU3718)
       //displays:
       //dispnum <value>      - show a number [-999999..9999999] (manual mode)
-      //disp <1..7> <char>   - set one digit to 0-9 or a letter (manual mode)
+      //disp <1..7> <char>   - set one digit to '0'..'9' or '-' (manual mode)
       //dispmap [0..8]       - print/set automatic source (see config.h)
      else if (strcmp_P(cmd, PSTR("dispnum"))==0)
      {

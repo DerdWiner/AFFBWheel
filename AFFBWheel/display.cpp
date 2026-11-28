@@ -18,25 +18,9 @@ static uint8_t charPattern(char c)
     case '8': return 0b01111111;
     case '9': return 0b01101111;
     case '-': return 0b01000000;
-    case 'A': return 0b01110111;
-    case 'b': return 0b01111100;
-    case 'C': return 0b00111001;
-    case 'd': return 0b01011110;
-    case 'E': return 0b01111001;
-    case 'F': return 0b01110001;
-    case 'H': return 0b01110110;
-    case 'J': return 0b00011110;
-    case 'L': return 0b00111000;
-    case 'n': return 0b01010100;
-    case 'o': return 0b01011100;
-    case 'P': return 0b01110011;
-    case 'r': return 0b01010000;
-    case 'S': return 0b01101101;
-    case 't': return 0b01111000;
-    case 'u': return 0b00011100;
-    case 'U': return 0b00111100;
-    case 'y': return 0b01101110;
     default:  return 0; //space and unsupported characters: blank
+    //letters were dropped to save flash: renderNumber emits digits and '-'
+    //only, and hardware mapping discovery uses `dispprobe`, not letters
   }
 }
 
