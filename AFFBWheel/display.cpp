@@ -2,6 +2,14 @@
 
 #if defined(DISPLAY_NJU3718)
 
+//one digit is latched per slot. DISP_DIGITS slots of DISP_MUX_PERIOD_MS
+//make up one full frame, so every digit is refreshed
+//1000/(DISP_MUX_PERIOD_MS*DISP_DIGITS) times a second (~140 Hz at 1 ms) and
+//the refresh rate no longer depends on how fast the main loop runs.
+#ifndef DISP_MUX_PERIOD_MS
+#define DISP_MUX_PERIOD_MS 1
+#endif
+
 //segment patterns: bit0=a, bit1=b, bit2=c, bit3=d, bit4=e, bit5=f, bit6=g, bit7=dp
 static uint8_t charPattern(char c)
 {
@@ -72,11 +80,17 @@ void Display::step(AxisWheel* axis, Axis** analogAxes, int16_t force)
     prevTime=t;
   }
 
-  //multiplexing: one digit latched per main loop pass
-  refresh();
-  mux++;
-  if (mux>=DISP_DIGITS)
-    mux=0;
+  //multiplexing: one digit per slot. The old code latched a digit on every
+  //main loop pass, which shifted the same 20-bit frame hundreds of times per
+  //second and stole time from the FFB loop for no visible gain.
+  if ((uint32_t)(t-slotTime) >= DISP_MUX_PERIOD_MS)
+  {
+    refresh();
+    mux++;
+    if (mux>=DISP_DIGITS)
+      mux=0;
+    slotTime=t;
+  }
 }
 
 void Display::render(AxisWheel* axis, Axis** analogAxes, int16_t force)

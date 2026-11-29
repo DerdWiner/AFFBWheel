@@ -25,10 +25,25 @@
 */
 
 #include "FfbReportHandler.h"
+
+//Effect block indices are 1..MAX_EFFECTS; 0 is reserved and 0xFF means "all"
+//in Block Free. The host is free to send anything in the 8 bit field, so
+//every index that comes off the wire has to be validated before it is used
+//to address gEffectStates[] (MAX_EFFECTS+1 entries).
+static inline bool validEffectIndex(uint8_t eid)
+{
+  return (eid >= 1) && (eid <= MAX_EFFECTS);
+}
+
 FfbReportHandler::FfbReportHandler() {
   nextEID = 1;
   devicePaused = 0;
   deviceGain=255;
+  //the RAM pool starts out completely free. Without this the first pool
+  //query (PID Block Load, report 2) reported 0 bytes available while the
+  //device was empty, and every CreateNewEffect looked like it was eating
+  //the last bytes of a full pool.
+  pidBlockLoad.ramPoolAvailable = MEMORY_SIZE;
 }
 
 FfbReportHandler::~FfbReportHandler() {
@@ -101,6 +116,10 @@ void FfbReportHandler::FreeAllEffects(void)
 
 void FfbReportHandler::FfbHandle_EffectOperation(USB_FFBReport_EffectOperation_Output_Data_t* data)
 {
+  //an out of range block index would address past gEffectStates[]
+  if (!validEffectIndex(data->effectBlockIndex))
+    return;
+
   if (data->operation == 1)
   { // Start
     volatile TEffectState* effect = &gEffectStates[data->effectBlockIndex];
@@ -147,7 +166,9 @@ void FfbReportHandler::FfbHandle_BlockFree(USB_FFBReport_BlockFree_Output_Data_t
   }
   else
   {
-    FreeEffect(eid);
+    //only a valid index may be freed; 0xFF (all) is handled above
+    if (validEffectIndex(eid))
+      FreeEffect(eid);
   }
 }
 
@@ -174,13 +195,16 @@ void FfbReportHandler::FfbHandle_DeviceControl(USB_FFBReport_DeviceControl_Outpu
   else if (control == 0x05)
   { // 5=Pause
     devicePaused = 1;
+    pidState.status |= 0x01;   //bit0 = Device Paused
   }
   else if (control == 0x06)
   { // 6=Continue
     devicePaused = 0;
+    pidState.status &= (uint8_t)~0x01;
   }
-  else if (control & (0xFF - 0x3F))
-  {
+  else
+  { //every other control code is reserved by the PID report and ignored
+    //(the old `control & (0xFF - 0x3F)` test was always true and empty)
   }
 }
 
@@ -201,6 +225,10 @@ void FfbReportHandler::FfbHandle_SetDownloadForceSample(USB_FFBReport_SetDownloa
 
 void FfbReportHandler::FfbHandle_SetEffect(USB_FFBReport_SetEffect_Output_Data_t* data)
 {
+  //the descriptor declares 1..MAX_EFFECTS, but the field is 8 bit wide
+  if (!validEffectIndex(data->effectBlockIndex))
+    return;
+
   volatile TEffectState* effect = &gEffectStates[data->effectBlockIndex];
 
   effect->duration = data->duration;
@@ -293,21 +321,24 @@ void FfbReportHandler::SetPeriodic(USB_FFBReport_SetPeriodic_Output_Data_t* data
   if (effect->period==0)
     effect->period=1;
   effect->halfPeriod = effect->period>>1;
-  
-  effect->phaseOffset=(uint16_t)((uint32_t)data->period * data->phase * (1.0 / 36000));
+
+  //every derived value must use the normalized period. Using the raw
+  //data->period here divided by zero for period==0 (periodC=inf/NaN fed
+  //the waveform) and produced a phase offset of 0 for any short period.
+  effect->phaseOffset=(uint16_t)((uint32_t)effect->period * data->phase * (1.0 / 36000));
   effect->periodTime=effect->phaseOffset;
 
   switch (effect->effectType)
   {
       case USB_EFFECT_SINE:
-        effect->periodC = 65535.0 / data->period;
+        effect->periodC = 65535.0 / effect->period;
         break;
-      case USB_EFFECT_TRIANGLE: 
-        effect->periodC = 4.0 / data->period;
+      case USB_EFFECT_TRIANGLE:
+        effect->periodC = 4.0 / effect->period;
         break;
       case USB_EFFECT_SAWTOOTHUP:
       case USB_EFFECT_SAWTOOTHDOWN:
-        effect->periodC = 2.0 / data->period;
+        effect->periodC = 2.0 / effect->period;
         break;
   }
 
@@ -327,6 +358,18 @@ void FfbReportHandler::SetRampForce(USB_FFBReport_SetRampForce_Output_Data_t* da
 void FfbReportHandler::FfbOnCreateNewEffect(USB_FFBReport_CreateNewEffect_Feature_Data_t* inData)
 {
   pidBlockLoad.reportId = 6;
+
+  //the pool is a real budget: MEMORY_SIZE bytes, SIZE_EFFECT per block.
+  //Checking it before allocating keeps ramPoolAvailable from wrapping
+  //around (it is uint16_t) once more than MEMORY_SIZE/SIZE_EFFECT blocks
+  //have been created without being freed.
+  if (pidBlockLoad.ramPoolAvailable < SIZE_EFFECT)
+  {
+    pidBlockLoad.effectBlockIndex = 0;
+    pidBlockLoad.loadStatus = 2;    // 1=Success,2=Full,3=Error
+    return;
+  }
+
   pidBlockLoad.effectBlockIndex = GetNextFreeEffect();
 
   if (pidBlockLoad.effectBlockIndex == 0)
@@ -425,8 +468,9 @@ void FfbReportHandler::FfbOnUsbData(uint8_t* data, uint16_t len)
       //FfbHandle_SetCustomForce((USB_FFBReport_SetCustomForce_Output_Data_t*)data);
       break;
     case 15:
-      //commands from GUI
-      usbCommand=*((USB_GUI_Command*)data);
+      //commands from GUI. memcpy, not a cast: data comes from the USB
+      //buffer and need not be aligned for a 16-bit member.
+      memcpy((void*)&usbCommand, (const void*)data, sizeof(USB_GUI_Command));
       break;
     default:
       break;

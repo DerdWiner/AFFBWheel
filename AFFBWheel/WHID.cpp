@@ -33,7 +33,7 @@ int HID_::getInterface(uint8_t* interfaceCount)
 {
   *interfaceCount += 1; // uses 1
   HIDDescriptor hidInterface = {
-    D_INTERFACE(pluggedInterface, HID_ENPOINT_COUNT, USB_DEVICE_CLASS_HUMAN_INTERFACE, HID_SUBCLASS_NONE, HID_PROTOCOL_NONE),
+    D_INTERFACE(pluggedInterface, HID_ENDPOINT_COUNT, USB_DEVICE_CLASS_HUMAN_INTERFACE, HID_SUBCLASS_NONE, HID_PROTOCOL_NONE),
     D_HIDREPORT(descriptorSize),
     D_ENDPOINT(USB_ENDPOINT_IN(HID_ENDPOINT_IN), USB_ENDPOINT_TYPE_INTERRUPT, USB_EP_SIZE, 0x01),
     D_ENDPOINT(USB_ENDPOINT_OUT(HID_ENDPOINT_OUT), USB_ENDPOINT_TYPE_INTERRUPT, USB_EP_SIZE, 0x01)
@@ -137,7 +137,9 @@ bool HID_::HID_GetReport(USBSetup& setup) {
   if (report_type == HID_REPORT_TYPE_FEATURE) {
     if ((report_id == 6))// && (gNewEffectBlockLoad.reportId==6))
     {
-      _delay_us(500);
+      //no delay here: the block load status is already up to date, and a
+      //_delay_us(500) busy wait used to stall the main loop (and with it the
+      //FFB calculation) every time the host polled the pool
       USB_SendControl(TRANSFER_RELEASE, ffbReportHandler.FfbOnPIDBlockLoad(), sizeof(USB_FFBReport_PIDBlockLoad_Feature_Data_t));
       ffbReportHandler.pidBlockLoad.reportId = 0;
       return (true);
@@ -227,7 +229,7 @@ bool HID_::setup(USBSetup& setup)
   return false;
 }
 
-HID_::HID_(void) : PluggableUSBModule(HID_ENPOINT_COUNT, 1, epType),
+HID_::HID_(void) : PluggableUSBModule(HID_ENDPOINT_COUNT, 1, epType),
   rootNode(NULL), descriptorSize(0),
   protocol(HID_REPORT_PROTOCOL), idle(1)
 {

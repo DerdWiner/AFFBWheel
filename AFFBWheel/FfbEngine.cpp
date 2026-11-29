@@ -34,11 +34,13 @@ void FfbEngine::SetSettings(SettingsData* settings_) {
   settings=settings_;
 }
 
-//advance a uint16_t ms time field without wrapping around
+//advance a uint16_t phase field. periodTime is a free running phase: it
+//wraps modulo 65536 and is reduced modulo the effect period in
+//periodicForce(). Saturating here instead froze every periodic effect
+//(sine/square/triangle/sawtooth) after 65 s of run time.
 static void addTime16(volatile uint16_t* field, uint32_t dt)
 {
-  uint32_t v=(uint32_t)*field+dt;
-  *field=(v>65535)?65535:(uint16_t)v;
+  *field=(uint16_t)((uint32_t)*field+dt);
 }
 
 void FfbEngine::SetFfb(FfbReportHandler* reporthandler) {
@@ -76,14 +78,21 @@ int16_t FfbEngine::calculateForce(AxisWheel* axis)
     if ((effect->state & MEFFECTSTATE_PLAYING) && !ffbReportHandler->devicePaused)
     {
       
-      if ((effect->duration != USB_DURATION_INFINITE) && (effect->elapsedTime+timeDiff > effect->duration))
+      //duration is checked in 32 bit. elapsedTime is uint16_t, so the old
+      //16-bit sum wrapped: effects longer than 65 s never reached their
+      //duration and shorter ones were cut at 65 s.
+      uint32_t elapsed=effect->elapsedTime;
+      if (effect->duration != USB_DURATION_INFINITE)
+        elapsed+=timeDiff;
+
+      if ((effect->duration != USB_DURATION_INFINITE) && (elapsed > effect->duration))
       {
         ffbReportHandler->StopEffect(id);
       }
       else
       {
         if (effect->duration != USB_DURATION_INFINITE)
-          effect->elapsedTime += timeDiff;
+          effect->elapsedTime=(elapsed>65535)?65535:(uint16_t)elapsed;
 
         lastPlaying=id;
 
@@ -187,9 +196,11 @@ int16_t FfbEngine::rampForce(volatile TEffectState*  effect)
 
 int32_t FfbEngine::periodicForce(volatile TEffectState* effect)
 {
-  while (effect->periodTime>effect->period)
-    effect->periodTime-=effect->period;
-    
+  //reduce the free running phase modulo the period. The old loop
+  //subtracted period one at a time and could iterate up to 1000 times per
+  //call (timeDiff is capped at 1000 ms, period may be 1 ms).
+  if (effect->period)
+    effect->periodTime=(uint16_t)(effect->periodTime % effect->period);  
   int16_t magnitude=envelope(effect);
   
   switch (effect->effectType)
@@ -240,7 +251,7 @@ int16_t FfbEngine::sinefix(volatile TEffectState*  effect, int16_t magnitude)
     return (int32_t)magnitude * sin_fix(effect->periodTime * effect->periodC) >>14;
 }
 
-int16_t FfbEngine::triangle(volatile TEffectState*  effect, int32_t magnitude)
+int32_t FfbEngine::triangle(volatile TEffectState*  effect, int32_t magnitude)
 {
     if (effect->periodTime < effect->halfPeriod)
       return -magnitude + (int32_t)((int32_t)magnitude * effect->periodTime * effect->periodC);
@@ -248,10 +259,12 @@ int16_t FfbEngine::triangle(volatile TEffectState*  effect, int32_t magnitude)
       return 3 * magnitude - (int32_t)((int32_t)magnitude * effect->periodTime * effect->periodC);
 }
 
-int16_t FfbEngine::stdown(volatile TEffectState*  effect, int32_t magnitude)
+//returns int32_t: the intermediate products are wider than int16_t, so
+//returning int16_t was an implementation defined narrowing conversion
+int32_t FfbEngine::stdown(volatile TEffectState*  effect, int32_t magnitude)
 {
     return magnitude - (int32_t)((int32_t)magnitude * effect->periodTime * effect->periodC);
-} 
+}
 
 int16_t FfbEngine::springForce(volatile TEffectState*  effect, int16_t position) 
 {

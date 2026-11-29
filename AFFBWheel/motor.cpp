@@ -25,6 +25,9 @@ void Motor::setForce(int16_t force)
   force=constrain(force,-16383,16383);
 
   #ifdef MOTOR_ENABLE_PIN
+  //note: digitalWriteFast() expands to an if/else statement, so this call
+  //must NOT be terminated with a semicolon - the 'else' below belongs to the
+  //outer 'if (force!=0)'
   if (force!=0)
     digitalWriteFast(MOTOR_ENABLE_PIN, 1)
   else

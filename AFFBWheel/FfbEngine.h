@@ -66,8 +66,8 @@ class FfbEngine {
     int16_t sinefix(volatile TEffectState*  effect, int16_t magnitude);
 
     int16_t square(volatile TEffectState*  effect, int16_t magnitude);
-    int16_t triangle(volatile TEffectState*  effect, int32_t magnitude);
-    int16_t stdown(volatile TEffectState*  effect, int32_t magnitude);
+    int32_t triangle(volatile TEffectState*  effect, int32_t magnitude);
+    int32_t stdown(volatile TEffectState*  effect, int32_t magnitude);
     
     int16_t springForce(volatile TEffectState*  effect, int16_t position);
     int16_t damperForce(volatile TEffectState*  effect, int16_t velocity);

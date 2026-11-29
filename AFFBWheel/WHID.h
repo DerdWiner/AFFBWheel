@@ -60,7 +60,8 @@
 #define HID_REPORT_TYPE_FEATURE 3
 
 
-#define HID_ENPOINT_COUNT 2
+//number of endpoints used by the HID interface (IN + OUT interrupt)
+#define HID_ENDPOINT_COUNT 2
 
 #define HID_ENDPOINT_IN   (pluggedEndpoint)
 #define HID_ENDPOINT_OUT  (pluggedEndpoint+1)

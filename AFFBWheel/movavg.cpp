@@ -28,6 +28,16 @@ namespace {
   //guard against accidentally configuring huge smoothing windows on a 2.5 KB-RAM part
   static_assert(MA_ARENA_SIZE <= 1024, "config.h: moving average smoothing levels are too large for RAM");
 
+  //MovingAverage*::size is uint8_t, so 1<<level must stay inside 8 bits:
+  //level 8 would store size 0, maAlloc(0) hands out a zero length buffer and
+  //the filter would write past it into the next arena block.
+  static_assert((MA_LEVEL_WHEEL_POSITION < 8) && (MA_LEVEL_WHEEL_VELOCITY < 8)
+             && (MA_LEVEL_WHEEL_ACCELERATION < 8) && (MA_LEVEL_AXIS_ACC < 8)
+             && (MA_LEVEL_AXIS_BRAKE < 8) && (MA_LEVEL_AXIS_CLUTCH < 8)
+             && (MA_LEVEL_AXIS_AUX1 < 8) && (MA_LEVEL_AXIS_AUX2 < 8)
+             && (MA_LEVEL_AXIS_AUX3 < 8) && (MA_LEVEL_AXIS_AUX4 < 8),
+                "config.h: MA_LEVEL_* must be below 8 (filter size is stored in uint8_t)");
+
   alignas(int32_t) uint8_t maArena[MA_ARENA_SIZE];
   uint32_t maArenaUsed=0;
 

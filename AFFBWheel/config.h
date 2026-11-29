@@ -333,6 +333,14 @@ namespace cfgcheck {
   constexpr uint32_t cfgBit(int pin) { return (pin >= 0 && pin < 32) ? (1UL << pin) : 0u; }
   constexpr int popcount(uint32_t v) { return v ? ((int)(v & 1u) + popcount(v >> 1)) : 0; }
   constexpr uint32_t listMask(const uint8_t* l, uint8_t n) { return n ? (listMask(l + 1, n - 1) | cfgBit(*l)) : 0u; }
+  constexpr bool hasBit(const uint8_t* l, uint8_t n, uint8_t v) { return n ? ((*l == v) || hasBit(l + 1, n - 1, v)) : false; }
+  constexpr bool dupIn(const uint8_t* l, uint8_t n) { return (n < 2) ? false : ((hasBit(l + 1, n - 1, *l)) || dupIn(l + 1, n - 1)); }
+
+  #ifdef DISPLAY_NJU3718
+  //display wiring tables, mirrored here so the compiler can check them
+  static constexpr uint8_t dispSegBits[] = DISP_SEG_BITS;
+  static constexpr uint8_t dispDigBits[] = DISP_DIGIT_BITS;
+  #endif
 
   // pins reserved by the board / FFB driver
   constexpr uint32_t motorPins = cfgBit(9) | cfgBit(10) // Timer1 OC1A/OC1B -> BTS7960 L_PWM/R_PWM
@@ -545,3 +553,14 @@ static_assert((cfgcheck::buttonsPins & (cfgcheck::reservedPins | cfgcheck::i2cPi
 static_assert((cfgcheck::auxPins & (cfgcheck::reservedPins | cfgcheck::i2cPins | cfgcheck::steerPins | cfgcheck::pedalsPins | cfgcheck::buttonsPins)) == 0u, "config.h: AUX axis pins conflict with other configured pins");
 static_assert((cfgcheck::optPins & (cfgcheck::reservedPins | cfgcheck::i2cPins | cfgcheck::steerPins | cfgcheck::pedalsPins | cfgcheck::buttonsPins | cfgcheck::auxPins)) == 0u, "config.h: optional feature pins (APB/ASHIFTER/DPB/BM) conflict with other configured pins");
 static_assert((cfgcheck::displayPins & (cfgcheck::reservedPins | cfgcheck::i2cPins | cfgcheck::steerPins | cfgcheck::pedalsPins | cfgcheck::buttonsPins | cfgcheck::auxPins)) == 0u, "config.h: display pins conflict with other configured pins");
+static_assert((cfgcheck::displayPins & cfgcheck::optPins) == 0u, "config.h: display pins conflict with optional feature pins (APB/ASHIFTER/DPB/BM)");
+
+#ifdef DISPLAY_NJU3718
+  //display wiring tables must be usable: no duplicate bit, and a segment bit
+  //must never be reused as a digit bit (that would light a segment on every
+  //digit or enable a digit together with a segment)
+  static_assert(!cfgcheck::dupIn(cfgcheck::dispSegBits, sizeof(cfgcheck::dispSegBits)), "config.h: DISP_SEG_BITS must be distinct");
+  static_assert(!cfgcheck::dupIn(cfgcheck::dispDigBits, sizeof(cfgcheck::dispDigBits)), "config.h: DISP_DIGIT_BITS must be distinct");
+  static_assert(cfgcheck::popcount(cfgcheck::listMask(cfgcheck::dispSegBits, sizeof(cfgcheck::dispSegBits)) | cfgcheck::listMask(cfgcheck::dispDigBits, sizeof(cfgcheck::dispDigBits))) == (int)(sizeof(cfgcheck::dispSegBits) + sizeof(cfgcheck::dispDigBits)), "config.h: DISP_SEG_BITS and DISP_DIGIT_BITS must not share a chip bit");
+  static_assert(sizeof(cfgcheck::dispSegBits) == 8, "config.h: DISP_SEG_BITS needs one entry per segment a..g,dp");
+#endif

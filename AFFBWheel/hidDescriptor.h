@@ -1,5 +1,7 @@
 #pragma once
 
+#include "HIDReportType.h"   //MAX_EFFECTS: the descriptor below declares it
+
 /* HID descriptor */
 static const uint8_t wheelHIDDescriptor[] PROGMEM = {
   0x05, 0x01,         // USAGE_PAGE (Generic Desktop)
@@ -89,9 +91,9 @@ static const uint8_t wheelHIDDescriptor[] PROGMEM = {
     0x81, 0x02,             // Input (variable,absolute)
     0x09, 0x22,             // Usage (Effect Block Index)
     0x15, 0x01,             // Logical Minimum (1)
-    0x25, 0x28,             // Logical Maximum (40)
+    0x25, MAX_EFFECTS,             // Logical Maximum (MAX_EFFECTS)
     0x35, 0x01,             // Physical Minimum (1)
-    0x45, 0x28,             // Physical Maximum (40)
+    0x45, MAX_EFFECTS,             // Physical Maximum (MAX_EFFECTS)
     0x75, 0x07,             // Report Size (7)
     0x95, 0x01,             // Report Count (1)
     0x81, 0x02,             // Input (variable,absolute)
@@ -105,9 +107,9 @@ static const uint8_t wheelHIDDescriptor[] PROGMEM = {
     0x85, 0x01,           //Report ID 1
     0x09, 0x22,           //  Usage (Effect Block Index)
     0x15, 0x01,           //   Logical Minimum (1)
-    0x25, 0x28,           //   Logical Maximum (40)
+    0x25, MAX_EFFECTS,           //   Logical Maximum (MAX_EFFECTS)
     0x35, 0x01,           //   Physical Minimum (1)
-    0x45, 0x28,           //   Physical Maximum (40)
+    0x45, MAX_EFFECTS,           //   Physical Maximum (MAX_EFFECTS)
     0x75, 0x08,           //   Report Size (8)
     0x95, 0x01,           //   Report Count (1)
     0x91, 0x02,           //   Output (Data,Var,Abs)
@@ -223,9 +225,9 @@ static const uint8_t wheelHIDDescriptor[] PROGMEM = {
     
     0x09, 0x22,           //  Usage (Effect Block Index)
     0x15, 0x01,           //   Logical Minimum (1)
-    0x25, 0x28,           //   Logical Maximum (40)
+    0x25, MAX_EFFECTS,           //   Logical Maximum (MAX_EFFECTS)
     0x35, 0x01,           //   Physical Minimum (1)
-    0x45, 0x28,           //   Physical Maximum (40)
+    0x45, MAX_EFFECTS,           //   Physical Maximum (MAX_EFFECTS)
     0x75, 0x08,           //   Report Size (8)
     0x95, 0x01,           //   Report Count (1)
     0x91, 0x02,           //   Output (Data,Var,Abs)
@@ -259,9 +261,9 @@ static const uint8_t wheelHIDDescriptor[] PROGMEM = {
     0x85, 0x03,           //Report ID 3
     0x09, 0x22,           //  Usage (Effect Block Index)
     0x15, 0x01,           //   Logical Minimum (1)
-    0x25, 0x28,           //   Logical Maximum (40)
+    0x25, MAX_EFFECTS,           //   Logical Maximum (MAX_EFFECTS)
     0x35, 0x01,           //   Physical Minimum (1)
-    0x45, 0x28,           //   Physical Maximum (40)
+    0x45, MAX_EFFECTS,           //   Physical Maximum (MAX_EFFECTS)
     0x75, 0x08,           //   Report Size (8)
     0x95, 0x01,           //   Report Count (1)
     0x91, 0x02,           //   Output (Data,Var,Abs)
@@ -330,9 +332,9 @@ static const uint8_t wheelHIDDescriptor[] PROGMEM = {
     0x85, 0x04,           //Report ID 4
     0x09, 0x22,           //  Usage (Effect Block Index)
     0x15, 0x01,           //   Logical Minimum (1)
-    0x25, 0x28,           //   Logical Maximum (40)
+    0x25, MAX_EFFECTS,           //   Logical Maximum (MAX_EFFECTS)
     0x35, 0x01,           //   Physical Minimum (1)
-    0x45, 0x28,           //   Physical Maximum (40)
+    0x45, MAX_EFFECTS,           //   Physical Maximum (MAX_EFFECTS)
     0x75, 0x08,           //   Report Size (8)
     0x95, 0x01,           //   Report Count (1)
     0x91, 0x02,           //   Output (Data,Var,Abs)
@@ -383,9 +385,9 @@ static const uint8_t wheelHIDDescriptor[] PROGMEM = {
     0x85, 0x05,           // Report ID 5
     0x09, 0x22,           //  Usage (Effect Block Index)
     0x15, 0x01,           //   Logical Minimum (1)
-    0x25, 0x28,           //   Logical Maximum (40)
+    0x25, MAX_EFFECTS,           //   Logical Maximum (MAX_EFFECTS)
     0x35, 0x01,           //   Physical Minimum (1)
-    0x45, 0x28,           //   Physical Maximum (40)
+    0x45, MAX_EFFECTS,           //   Physical Maximum (MAX_EFFECTS)
     0x75, 0x08,           //   Report Size (8)
     0x95, 0x01,           //   Report Count (1)
     0x91, 0x02,           //   Output (Data,Var,Abs)
@@ -405,9 +407,9 @@ static const uint8_t wheelHIDDescriptor[] PROGMEM = {
     0x85, 0x06,           // Report ID 6
     0x09, 0x22,           //  Usage (Effect Block Index)
     0x15, 0x01,           //   Logical Minimum (1)
-    0x25, 0x28,           //   Logical Maximum (40)
+    0x25, MAX_EFFECTS,           //   Logical Maximum (MAX_EFFECTS)
     0x35, 0x01,           //   Physical Minimum (1)
-    0x45, 0x28,           //   Physical Maximum (40)
+    0x45, MAX_EFFECTS,           //   Physical Maximum (MAX_EFFECTS)
     0x75, 0x08,           //   Report Size (8)
     0x95, 0x01,           //   Report Count (1)
     0x91, 0x02,           //   Output (Data,Var,Abs)
@@ -429,9 +431,9 @@ static const uint8_t wheelHIDDescriptor[] PROGMEM = {
     0x85, 0x07,           // Report ID 7
     0x09, 0x22,           //  Usage (Effect Block Index)
     0x15, 0x01,           //   Logical Minimum (1)
-    0x25, 0x28,           //   Logical Maximum (40)
+    0x25, MAX_EFFECTS,           //   Logical Maximum (MAX_EFFECTS)
     0x35, 0x01,           //   Physical Minimum (1)
-    0x45, 0x28,           //   Physical Maximum (40)
+    0x45, MAX_EFFECTS,           //   Physical Maximum (MAX_EFFECTS)
     0x75, 0x08,           //   Report Size (8)
     0x95, 0x01,           //   Report Count (1)
     0x91, 0x02,           //   Output (Data,Var,Abs)
@@ -478,9 +480,9 @@ static const uint8_t wheelHIDDescriptor[] PROGMEM = {
     0x85, 0x0A,          //Report ID 10
     0x09, 0x22,           //  Usage (Effect Block Index)
     0x15, 0x01,           //   Logical Minimum (1)
-    0x25, 0x28,           //   Logical Maximum (40)
+    0x25, MAX_EFFECTS,           //   Logical Maximum (MAX_EFFECTS)
     0x35, 0x01,           //   Physical Minimum (1)
-    0x45, 0x28,           //   Physical Maximum (40)
+    0x45, MAX_EFFECTS,           //   Physical Maximum (MAX_EFFECTS)
     0x75, 0x08,           //   Report Size (8)
     0x95, 0x01,           //   Report Count (1)
     0x91, 0x02,           //   Output (Data,Var,Abs)
@@ -509,9 +511,9 @@ static const uint8_t wheelHIDDescriptor[] PROGMEM = {
     0x85, 0x0B,           // Report ID 11
     0x09, 0x22,           //  Usage (Effect Block Index)
     0x15, 0x01,           //   Logical Minimum (1)
-    0x25, 0x28,           //   Logical Maximum (40)
+    0x25, MAX_EFFECTS,           //   Logical Maximum (MAX_EFFECTS)
     0x35, 0x01,           //   Physical Minimum (1)
-    0x45, 0x28,           //   Physical Maximum (40)
+    0x45, MAX_EFFECTS,           //   Physical Maximum (MAX_EFFECTS)
     0x75, 0x08,           //   Report Size (8)
     0x95, 0x01,           //   Report Count (1)
     0x91, 0x02,           //   Output (Data,Var,Abs)
@@ -553,9 +555,9 @@ static const uint8_t wheelHIDDescriptor[] PROGMEM = {
     0x85, 0x0E,           // Report ID 14
     0x09, 0x22,           //  Usage (Effect Block Index)
     0x15, 0x01,           //   Logical Minimum (1)
-    0x25, 0x28,           //   Logical Maximum (40)
+    0x25, MAX_EFFECTS,           //   Logical Maximum (MAX_EFFECTS)
     0x35, 0x01,           //   Physical Minimum (1)
-    0x45, 0x28,           //   Physical Maximum (40)
+    0x45, MAX_EFFECTS,           //   Physical Maximum (MAX_EFFECTS)
     0x75, 0x08,           //   Report Size (8)
     0x95, 0x01,           //   Report Count (1)
     0x91, 0x02,           //   Output (Data,Var,Abs)
@@ -629,10 +631,10 @@ static const uint8_t wheelHIDDescriptor[] PROGMEM = {
     0xA1, 0x02, // COLLECTION (Logical)
     0x85, 0x06, // REPORT_ID (06)
     0x09, 0x22, // USAGE (Effect Block Index)
-    0x25, 0x28, // LOGICAL_MAXIMUM (28)
+    0x25, MAX_EFFECTS, // LOGICAL_MAXIMUM (MAX_EFFECTS)
     0x15, 0x01, // LOGICAL_MINIMUM (01)
     0x35, 0x01, // PHYSICAL_MINIMUM (01)
-    0x45, 0x28, // PHYSICAL_MAXIMUM (28)
+    0x45, MAX_EFFECTS, // PHYSICAL_MAXIMUM (MAX_EFFECTS)
     0x75, 0x08, // REPORT_SIZE (08)
     0x95, 0x01, // REPORT_COUNT (01)
     0xB1, 0x02, // FEATURE (Data,Var,Abs)
@@ -718,3 +720,10 @@ static const uint8_t wheelHIDDescriptor[] PROGMEM = {
     
   0xC0, // END COLLECTION ()
 };
+
+//the effect block index is declared as an 8 bit field above, and 0xFF is
+//reserved for "all blocks" in Block Free, so MAX_EFFECTS has to fit in
+//1..0xFE. gEffectStates[] is sized MAX_EFFECTS+1, so a larger value would
+//also break the array indexing in FfbReportHandler.cpp.
+static_assert((MAX_EFFECTS >= 1) && (MAX_EFFECTS <= 0xFE),
+              "hidDescriptor.h: MAX_EFFECTS must fit the 8 bit effect block index");

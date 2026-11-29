@@ -24,12 +24,17 @@ typedef struct
 } wheelData;
 
 //Reports for GUI
-typedef struct
+//packed: the struct is memcpy'd onto the wire for HID report 16, which the
+//descriptor defines as reportId + 31 data bytes. Without packing the
+//compiler inserted a pad byte between command and arg (32 bytes total), so
+//the GUI read arg from the wrong offset and the report was one byte long.
+typedef struct __attribute__((packed))
 {
   uint8_t command;
   int16_t arg;
   uint8_t data[28];
 } GUI_Report;
+static_assert(sizeof(GUI_Report)==31, "wheel.h: GUI_Report must match HID report 16 (31 data bytes)");
 
 typedef struct
 {

@@ -79,12 +79,19 @@
 #define DISP_DIGIT_BITS  {11, 10, 8, 15, 14, 13, 12}
 #endif
 
+//the digit table has to have exactly one entry per panel position, and it may
+//not reuse a segment bit (checked here because DISP_DIGITS is defined here)
+static_assert(sizeof(cfgcheck::dispDigBits) == DISP_DIGITS, "display.h: DISP_DIGIT_BITS needs one entry per DISP_DIGITS panel position");
+static_assert(sizeof(cfgcheck::dispSegBits) == 8, "display.h: DISP_SEG_BITS needs one entry per segment a..g,dp");
+
 class Display
 {
   public:
     void begin();
-    //call from the main loop: latches the next digit on every call,
-    //recomputes the content at most once per DISP_UPDATE_PERIOD ms
+    //call from the main loop: latches the next digit every
+    //DISP_MUX_PERIOD_MS (one full frame takes DISP_MUX_PERIOD_MS*DISP_DIGITS
+    //ms, ~140 Hz per digit at 1 ms) and recomputes the content at most once
+    //per DISP_UPDATE_PERIOD ms
     void step(AxisWheel* axis, Axis** analogAxes, int16_t force);
     void setNumber(int32_t value);        //manual mode
     void setDigit(uint8_t digit, char c); //manual mode, digit 1..7 (reading order)
@@ -111,6 +118,7 @@ class Display
     uint8_t source=DISP_SRC_DEFAULT;
     bool manual=false; //last command was an explicit number/digit
     uint32_t prevTime=0;
+    uint32_t slotTime=0; //last digit slot latch (multiplexing)
     uint32_t loopCounter=0;
     uint32_t loopsPerSec=0;
 };

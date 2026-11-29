@@ -960,6 +960,9 @@ void readButtons()
 
     digitalWriteFast(HC165_PIN_PL,1);  //shift mode: 165s loaded, now shifting
 
+    //exactly two 165s are read here (16 buttons, d[0] and d[1]): the shared
+    //clock branch has no second data pin (HC165_PIN_DATA2 is #undef'd in
+    //config.h), so the chain must not be extended without adding one.
     i=0x80;
     do
     {
@@ -1290,6 +1293,7 @@ void processSerial()
   //stalls FFB.
   static char line[48];
   static uint8_t lineLen=0;
+  static bool discard=false; //set while an overlong line is being dropped
 
   if (!Serial.available())
     return;
@@ -1300,20 +1304,28 @@ void processSerial()
       char c=(char)Serial.read();
       if (c=='\n')
       {
-        if (lineLen)
+        //an overlong line is dropped completely: without this the tail of
+        //the line would have been parsed as a second command
+        if (lineLen && !discard)
         {
           line[lineLen]=0;
           lineReady=true;
         }
         lineLen=0;
+        discard=false;
         break; //process one command per main loop iteration
       }
       if (c=='\r')
         continue;
+      if (discard)
+        continue;
       if (lineLen<47)
         line[lineLen++]=c;
       else
-        lineLen=0; //overlong line, discard
+      {
+        lineLen=0; //overlong line, discard it
+        discard=true;
+      }
   }
 
   if (!lineReady)
@@ -1322,6 +1334,10 @@ void processSerial()
   static char cmdBuf[24];
   int32_t arg1,arg2,arg3;
   char* tok1=nullptr; //raw second token: for char/string args (e.g. 'off')
+  //which arguments were actually present. NOARG alone is ambiguous: it is
+  //also the value of a literal -2147483647, and "cmd 0" and "cmd" would
+  //otherwise look the same to a command that tests for a negative default.
+  bool hasArg[3]={false,false,false};
 
   arg1=NOARG;
   arg2=NOARG;
@@ -1354,6 +1370,7 @@ void processSerial()
       break;
 
     if (a==1) tok1=q;
+    hasArg[a]=true;
 
     //parse one decimal number in place (no strtol); a token that does
     //not start with digits is not an int32 argument
@@ -1661,17 +1678,24 @@ void processSerial()
       //dispmap [0..8]       - print/set automatic source (see config.h)
      else if (strcmp_P(cmd, PSTR("dispnum"))==0)
      {
-        if (arg1!=NOARG)
+        if (hasArg[0])
           display.setNumber(arg1);
         Serial.println(F("Display: manual number"));
      }
 
      else if (strcmp_P(cmd, PSTR("disp"))==0)
      {
-        if ((arg1>=1)&&(arg1<=5)&&tok1)
+        //`disp <1..DISP_DIGITS> <c>`: the position is 1..7, the old 1..5
+        //limit rejected the four digits of the second row
+        if (hasArg[0] && (arg1>=1) && (arg1<=DISP_DIGITS))
         {
-          char c=(strlen(tok1)==1)?tok1[0]:(char)('0'+constrain(arg2,0,9));
-          display.setDigit((uint8_t)arg1, c);
+          char c=0;
+          if (tok1 && (strlen(tok1)==1))
+            c=tok1[0];
+          else if (hasArg[1] && (arg2>=0) && (arg2<=9))
+            c=(char)('0'+arg2);
+          if (c)
+            display.setDigit((uint8_t)arg1,c);
         }
         Serial.println(F("Display: manual digit"));
      }
