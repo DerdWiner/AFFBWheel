@@ -24,6 +24,11 @@
 
 #define SERIAL_BAUDRATE 2000000
 
+//Bench test build of the wheel PCB: buttons, NJU3718 display and the serial
+//console only. HID/FFB wiring is not called and drops out of the link
+//(gc-sections), which frees several KB. Keep undefined for the real wheel.
+//#define WHEELTEST
+
 //---------------------------Steering axis-------------------------------
 //different types of wheel sensor. Choose only one!
 //#define STEER_TYPE ST_ENCODER

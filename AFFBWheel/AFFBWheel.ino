@@ -405,10 +405,14 @@ void mainLoop() {
         readButtons();
         t[3]=micros();
         //Send data and receive FFB commands
+        #ifndef WHEELTEST
         processUsbCmd();
+        #endif
         wheel.update();
         t[4]=micros();
+        #ifndef WHEELTEST
         processFFB();
+        #endif
         t[5]=micros();
       }
    else
@@ -417,9 +421,15 @@ void mainLoop() {
         wheel.axisWheel->setValue(GET_WHEEL_POS);
         readAnalogAxes();
         readButtons();
+        #ifndef WHEELTEST
         processUsbCmd();
         wheel.update();
         processFFB();
+        #else
+        //bench test: no USB FFB traffic, the wheel state is only updated
+        //locally so the display and the serial console still see it
+        wheel.update();
+        #endif
       }
 
   loopCount++;

@@ -2,10 +2,12 @@
 
 Wheel_::Wheel_(void)
 {
+  #ifndef WHEELTEST
   static HIDSubDescriptor node(wheelHIDDescriptor, sizeof(wheelHIDDescriptor));
   HID().AppendDescriptor(&node);
   
   ffbEngine.SetFfb(&HID().ffbReportHandler);
+  #endif
   ffbEngine.SetSettings(&settings);
 
   axisWheel=new AxisWheel();
@@ -49,6 +51,7 @@ void Wheel_::update(void)
   
   data.buttons=buttons;
 
+  #ifndef WHEELTEST
   HID().RecvFfbReport();
   HID().SendReport(0x01, &data, sizeof(data));
 
@@ -66,6 +69,7 @@ void Wheel_::update(void)
     HID().SendReport(16, &USB_GUI_Report, sizeof(USB_GUI_Report));
     USB_GUI_Report.command=0;
   }
+  #endif
 }
 
 
