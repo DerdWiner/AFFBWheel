@@ -974,29 +974,25 @@ void readButtons()
 
     digitalWriteFast(HC165_PIN_PL,1);  //shift mode: 165s loaded, now shifting
 
-    //exactly two 165s are read here (16 buttons, d[0] and d[1]): the shared
-    //clock branch has no second data pin (HC165_PIN_DATA2 is #undef'd in
-    //config.h), so the chain must not be extended without adding one.
-    i=0x80;
-    do
+    //the v7 board has THREE 165s on this cascade (#3 feeds #2, #2 feeds
+    //#1; 4 extra base buttons are wired to #3), so the chain is 24 bits:
+    //d[0]=#1, d[1]=#2, d[2]=#3. The second DATA pin is not needed - the
+    //chain is serial, more registers only means more clocks. The unwired
+    //inputs of #3 float: check them with 'btns' and mask/ignore those
+    //bit positions in the mapping if they prove unstable.
+    for (uint8_t k=0; k<HC165_BTN_CHAIN; k++)
     {
-      if (!digitalReadFast(HC165_PIN_DATA1))
-         d[0]|=i;
+      i=0x80;
+      do
+      {
+        if (!digitalReadFast(HC165_PIN_DATA1))
+           d[k]|=i;
 
-      digitalWriteFast(HC165_PIN_SCK, 1);
-      digitalWriteFast(HC165_PIN_SCK, 0);
+        digitalWriteFast(HC165_PIN_SCK, 1);
+        digitalWriteFast(HC165_PIN_SCK, 0);
 
-    } while(i>>=1);
-    i=0x80;
-    do
-    {
-      if (!digitalReadFast(HC165_PIN_DATA1))
-         d[1]|=i;
-
-      digitalWriteFast(HC165_PIN_SCK, 1);
-      digitalWriteFast(HC165_PIN_SCK, 0);
-
-    } while(i>>=1);
+      } while(i>>=1);
+    }
 
     digitalWriteFast(HC165_PIN_PL,0);  //idle: keep the 165s loaded, gate off
 
@@ -1667,13 +1663,14 @@ void processSerial()
      }
 
      #if defined(HC165_CLK_SHARED)
-     //btns - print the raw button word as hex and 16 bits, for
-     //bench mapping of physical buttons (factory HC03 button path)
+     //btns - print the raw button word as hex and 24 bits, for
+     //bench mapping of physical buttons (factory HC03 button path,
+     //three cascaded 165s: bits 0-7 #1, 8-15 #2, 16-23 #3)
      else if (strcmp_P(cmd, PSTR("btns"))==0)
      {
        Serial.print(F("Buttons: 0x"));
        Serial.println(wheel.buttons, HEX);
-       for (uint8_t b=0;b<16;b++)
+       for (uint8_t b=0;b<24;b++)
          Serial.print((wheel.buttons>>b)&1);
        Serial.println();
      }

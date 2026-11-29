@@ -253,7 +253,8 @@
 //          "DATA1" = HC165_PIN_DATA1: the SAME wire and pin read buttons
 //          and write display frames (replaces DISP_PIN_DATA entirely)
 //  SCK   -> HC03 leg 9 (gate3 input; 3B=VCC => inverter; 3Y(8) drives the
-//          shared CLK of the NJU and both 165s; DISP_PIN_CLK is that wire)
+//          shared CLK of the NJU and all three 165s; DISP_PIN_CLK is
+//          that wire)
 //  PL    -> HC03 leg 13 (gate4 4B input AND SH/LD of both 165s; the PIC
 //          RA5 wire, PIC removed; low = load buttons, high = shift)
 //gate4: 12(4A)=QH1 (165 #1 leg 9), 13(4B)=PL net, 11(4Y)=NOT(4A*4B)
@@ -264,7 +265,9 @@
 //         idle-loaded meanwhile: pressed buttons force their D lines high
 //         into the registers, their QH stays 1, the gate stays OFF
 //         (4A=1,4B=0 -> Z) -> no bus fight at any button state
-//The 16 scan clocks shift zeros through the NJU shift register, harmless:
+//The v7 board cascades three 165s (#3 -> #2 -> #1; 8+8+4 buttons, the
+//last four live on the base). The 24 scan clocks shift zeros through
+//the NJU shift register, harmless:
 //its outputs only update on the STB latch, and display.step() writes a
 //full fresh frame right after every readButtons() call.
 #ifdef DISPLAY_NJU3718
@@ -273,7 +276,9 @@
   #define HC165_CLK_SHARED
   #undef HC165_PIN_DATA1
   #define HC165_PIN_DATA1 21         //Pro Micro pin wired to HC03 leg 11 (20=A2 is taken by pedals)
-  #undef HC165_PIN_DATA2             //single cascade data line only
+  #undef HC165_PIN_DATA2             //the cascade is serial: one data line for any
+                                     //chain length, the chain size is below
+  #define HC165_BTN_CHAIN 3          //three 165s, 24 bits read in scan (bits 16-23 = #3)
   #undef DISP_PIN_DATA               //there is NO separate DATA wire on the factory wheel:
   #define DISP_PIN_DATA HC165_PIN_DATA1 //display DATA shares the button data bus (v7 map)
   #ifndef HC165_PIN_PL
