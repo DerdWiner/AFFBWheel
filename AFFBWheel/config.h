@@ -279,6 +279,11 @@
   #undef HC165_PIN_DATA2             //the cascade is serial: one data line for any
                                      //chain length, the chain size is below
   #define HC165_BTN_CHAIN 3          //three 165s, 24 bits read in scan (bits 16-23 = #3)
+  // #3 carries the four factory paddles on QE..QH (legs 11..14): scanned
+  // QH first, so they land on word bits 20..23 = report buttons 21..24.
+  // Its QA..QD (legs 3..6) are unwired and float: clear them after each
+  // scan so they can never fake a button press.
+  #define HC165_BTN_UNUSED 0x000F0000u
   #undef DISP_PIN_DATA               //there is NO separate DATA wire on the factory wheel:
   #define DISP_PIN_DATA HC165_PIN_DATA1 //display DATA shares the button data bus (v7 map)
   #ifndef HC165_PIN_PL

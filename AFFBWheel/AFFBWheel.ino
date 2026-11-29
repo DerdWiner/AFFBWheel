@@ -994,6 +994,8 @@ void readButtons()
       } while(i>>=1);
     }
 
+      *((uint32_t *)d) &= ~HC165_BTN_UNUSED; //QA..QD of #3 are unwired, mask the noise
+
     digitalWriteFast(HC165_PIN_PL,0);  //idle: keep the 165s loaded, gate off
 
   #else
