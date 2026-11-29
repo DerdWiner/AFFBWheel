@@ -270,7 +270,9 @@ void afcStep();
 
 void setup() {
 
+  #ifndef NO_SERIAL
   Serial.begin(SERIAL_BAUDRATE);
+  #endif
 
   //Steering axis sensor setup
   SETUP_WHEEL_SENSOR;
@@ -464,7 +466,9 @@ void mainLoop() {
 #endif
   }
   
+  #ifndef NO_SERIAL
   processSerial();
+  #endif
 }
 
 //Processing endstop and force feedback
@@ -1117,11 +1121,13 @@ void readButtons()
   static const uint8_t apb_btns[]  ={APB_BTNS};
   uint8_t apb_val=analogReadFast(APB_PIN)>>2;
 
+  #ifndef NO_SERIAL
   if (apb_out)
   {
     Serial.print(F("APB: "));
     Serial.println(apb_val);
   }
+  #endif
   
   for(i=0;i<APB_BTN_COUNT;i++)
       bitWrite(*((uint32_t *)d), apb_btns[i]-1, ((apb_val>apb_values[i]-APB_TOLERANCE) && (apb_val<apb_values[i]+APB_TOLERANCE)));
@@ -1195,6 +1201,7 @@ void readButtons()
   uint8_t y=analogReadFast(ASHIFTER_PINY)>>2;
   uint8_t g;
 
+  #ifndef NO_SERIAL
   if (ashifter_out)
   {
     Serial.print(F("Analog shifter X:"));
@@ -1202,6 +1209,7 @@ void readButtons()
     Serial.print(F(" Y:"));
     Serial.println(y);
   }
+  #endif
   
   //clear bits
   #if ASHIFTER_POS == 8
@@ -1241,10 +1249,13 @@ void center()
 {
   CENTER_WHEEL;
   wheel.axisWheel->center();
+  #ifndef NO_SERIAL
   Serial.println(F("Centered"));
+  #endif
 }
 
 //Serial port - commands and output.
+#ifndef NO_SERIAL
 void processSerial()
 {
 
@@ -1776,6 +1787,7 @@ void processSerial()
      }
 #endif
 }
+#endif //NO_SERIAL
 
 //load and save settings
 void load(bool defaults)
@@ -1865,7 +1877,9 @@ void load(bool defaults)
 
   motor.setBitDepth(settingsE.ffbBD);
 
+  #ifndef NO_SERIAL
   Serial.println(F("Settings loaded"));
+  #endif
 }
 
 
@@ -1904,7 +1918,9 @@ void save()
     
     EEPROM.put(0,settingsE);
     
+    #ifndef NO_SERIAL
     Serial.println(F("Settings saved"));
+    #endif
 }
 
 #ifdef AFC_ON
@@ -1943,7 +1959,9 @@ void afcStep()
     {
       motor.setForce(0);
       afc.active=false;
+      #ifndef NO_SERIAL
       Serial.println(F("Error: timeout, no movement detected"));
+      #endif
       return;
     }
 
@@ -1973,7 +1991,9 @@ void afcStep()
           {
             motor.setForce(0);
             afc.active=false;
+            #ifndef NO_SERIAL
             Serial.println(F("Error: FFB inverted!"));
+            #endif
             return;
           }
           
@@ -1982,8 +2002,10 @@ void afcStep()
             motor.setForce(0);
             
             afc.posMin=afc.pos;   
+            #ifndef NO_SERIAL
             Serial.print(F("Min:"));
             Serial.println(afc.posMin);
+            #endif
 
             motor.setForce(-afc.force);
             afc.state=2;
@@ -1995,8 +2017,10 @@ void afcStep()
             motor.setForce(0);
 
             afc.posMax=afc.pos;   
+            #ifndef NO_SERIAL
             Serial.print(F("Max:"));
             Serial.println(afc.posMax);
+            #endif
             
             //calculate range
             afc.range=((afc.posMax-afc.posMin) * 360 / (1<<(STEER_BITDEPTH)))-AFC_RANGE_FIX;
@@ -2004,13 +2028,17 @@ void afcStep()
             if (afc.range<2)
             {
               afc.active=false;
+              #ifndef NO_SERIAL
               Serial.println(F("Error: no movement"));
+              #endif
               return;
             }
             
             #ifndef AFC_NORANGE
+            #ifndef NO_SERIAL
             Serial.print(F("Range:"));
             Serial.println(afc.range);
+            #endif
             wheel.axisWheel->setRange(afc.range);
             #endif
 

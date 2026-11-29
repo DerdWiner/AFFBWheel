@@ -29,6 +29,16 @@
 //(gc-sections), which frees several KB. Keep undefined for the real wheel.
 //#define WHEELTEST
 
+//Release build for the real wheel: drops the serial console (processSerial,
+//the Print machinery and all its format strings) from the link to free
+//space for HID/FFB. The USB CDC interface itself stays but is silent.
+//Choose either this or WHEELTEST, not both.
+//#define NO_SERIAL
+
+#if defined(WHEELTEST) && defined(NO_SERIAL)
+#error config.h: WHEELTEST is console-only and NO_SERIAL is HID-only, they cannot be combined
+#endif
+
 //---------------------------Steering axis-------------------------------
 //different types of wheel sensor. Choose only one!
 //#define STEER_TYPE ST_ENCODER
