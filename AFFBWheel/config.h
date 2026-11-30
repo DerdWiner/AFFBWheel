@@ -334,13 +334,11 @@
 #define DISP_DIGIT_BITS  {11, 10, 8, 15, 14, 13, 12}
 
 #ifdef BENCH_WIRING
-  //bench displays: verified by displaytest/btndisp, myarr[i] == chip bit i
-  //== P(i+1) -> segments a..dp = bits 0..7 and digit commons = bits
-  //{11,10,8,15,14,13,12} for labels 11,12,13,21..24: identical to the v7
-  //defaults above. The ONE bench difference: commons turn ON with a HIGH
-  //output (myarr keeps every commons bit at 1 and all displays are lit),
-  //whereas the v7 panel switches them with LOW.
-  #define DISP_DIGIT_ACTIVE_HIGH
+  //bench display chain (verified by displaytest/btndisp): myarr[i] == chip
+  //bit i == P(i+1), so the bit maps above are already correct, and BOTH
+  //segments and digit commons are ON with line LOW - the stock active-LOW
+  //convention. The bench difference lives in display.cpp shiftWord(): the
+  //v7 data inversion must not be applied there (BENCH_WIRING branch).
 #endif
 
 //uncomment if the digit switches turn on with a HIGH chip output

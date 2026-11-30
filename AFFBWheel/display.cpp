@@ -264,13 +264,20 @@ void Display::shiftWord(uint32_t highBits)
   #endif
 
   //20 bits, MSB first (bit 19 leaves first and ends up at the farthest
-  //output P20, bit 0 stays at P1); the factory script drives DATA
-  //inverted, keep that convention: line LOW -> chip output HIGH.
+  //output P20, bit 0 stays at P1). The v7 factory chain is inverted (line
+  //LOW -> lit), keep that convention there. The bench is NOT inverted:
+  //displaytest/btndisp proved line LOW = segment/common ON, so the bench
+  //writes the word straight out - otherwise blanks light up as "8." and
+  //'1' renders as "E." (every inactive segment becomes lit).
   //plain digitalWrite() for the data bit: digitalWriteFast needs a
   //compile-time constant value, the CLK pause dominates anyway
   for (int8_t i=19;i>=0;i--)
   {
-    digitalWrite(DISP_PIN_DATA, !((highBits>>i)&1UL));
+    #ifdef BENCH_WIRING
+      digitalWrite(DISP_PIN_DATA, (highBits>>i)&1UL);
+    #else
+      digitalWrite(DISP_PIN_DATA, !((highBits>>i)&1UL));
+    #endif
     digitalWriteFast(DISP_PIN_CLK, 1);
     delayMicroseconds(1);
     digitalWriteFast(DISP_PIN_CLK, 0);
