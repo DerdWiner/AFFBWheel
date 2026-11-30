@@ -246,7 +246,14 @@ void Display::refresh()
 
 void Display::shiftWord(uint32_t highBits)
 {
-  digitalWriteFast(DISP_PIN_STB, 0); //latches update on the rising edge at the end
+  // datasheet protocol: clock everything with STB=HIGH - then the clocks
+  // only load the shift register and the outputs stay untouched. One short
+  // LOW pulse at the end does the update: HIGH->LOW transfers register to
+  // the latch, LOW->HIGH freezes it. No clock edges inside the strobe
+  // window, so the tSSTB/tCLK-STB 30ns spec is met by microseconds.
+  // (The old order - STB LOW during the whole shift - let the outputs
+  // follow the register for ~30us per frame and briefly showed whatever
+  // the previous scan had shifted in.)
 
   #ifdef HC165_CLK_SHARED
     //factory wheel: display DATA shares the button data bus (D21, HC03
@@ -269,7 +276,9 @@ void Display::shiftWord(uint32_t highBits)
     digitalWriteFast(DISP_PIN_CLK, 0);
   }
 
-  digitalWriteFast(DISP_PIN_STB, 1);
+  digitalWriteFast(DISP_PIN_STB, 0); //register -> latch
+  delayMicroseconds(2);
+  digitalWriteFast(DISP_PIN_STB, 1); //freeze outputs on the new word
 
   #ifdef HC165_CLK_SHARED
     //release the bus for the next button scan (pull-up keeps it high)
