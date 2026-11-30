@@ -31,7 +31,7 @@ static uint32_t fBad = 0;        // биты кадра, не дошедшие �
 static unsigned long tDiag = 0;  // throttling диагностики
 static uint8_t mode = 3;         // 1=скан, 2=кадры, 3=оба (команды '1','2','3')
 
-void serialEvent()
+static void pollCmd()
 {
   while (Serial.available())
   {
@@ -166,6 +166,8 @@ void loop()
   static uint32_t last = 0;
   static bool first = true;
   static unsigned long tDisp = 0;
+
+  pollCmd();                           // команды режима прямо в loop
 
   if (mode == 1 || mode == 3)          // скан кнопок
   {
