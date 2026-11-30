@@ -334,15 +334,12 @@
 #define DISP_DIGIT_BITS  {11, 10, 8, 15, 14, 13, 12}
 
 #ifdef BENCH_WIRING
-  //bench displays, verified empirically by displaytest/btndisp ("9." from
-  //myarr): segments a..dp are word bits 19..12 (outputs P20..P13, MSB end),
-  //digit commons: "11"=bit8, "12"=bit9, "13"=bit11, "21"=bit4, "22"=bit5,
-  //"23"=bit6, "24"=bit7, and they turn ON with a HIGH output (myarr keeps
-  //all of them 1 and every display is lit at once).
-  #undef DISP_SEG_BITS
-  #define DISP_SEG_BITS    {19, 18, 17, 16, 15, 14, 13, 12}
-  #undef DISP_DIGIT_BITS
-  #define DISP_DIGIT_BITS  {8, 9, 11, 4, 5, 6, 7}
+  //bench displays: verified by displaytest/btndisp, myarr[i] == chip bit i
+  //== P(i+1) -> segments a..dp = bits 0..7 and digit commons = bits
+  //{11,10,8,15,14,13,12} for labels 11,12,13,21..24: identical to the v7
+  //defaults above. The ONE bench difference: commons turn ON with a HIGH
+  //output (myarr keeps every commons bit at 1 and all displays are lit),
+  //whereas the v7 panel switches them with LOW.
   #define DISP_DIGIT_ACTIVE_HIGH
 #endif
 
