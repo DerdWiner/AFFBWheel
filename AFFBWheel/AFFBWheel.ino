@@ -970,7 +970,9 @@ void readButtons()
     //owns the bus, and the idle-loaded 165s keep their gates closed even
     //while buttons are held. Between scans PL stays LOW: the 165s keep
     //the buttons loaded, their QH1=1 then keeps the gate off for free.
-    pinModeFast(HC165_PIN_DATA1, INPUT_PULLUP); //bus released, pull-up holds it high
+    //plain pinMode: pinModeFast(P,INPUT_PULLUP) just ORs 2 into DDR (pin
+    //stays OUTPUT), the pull-up is never enabled - see btndisp fix 0d38bc6
+    pinMode(HC165_PIN_DATA1, INPUT_PULLUP); //bus released, pull-up holds it high
 
     digitalWriteFast(HC165_PIN_PL,1);  //shift mode: 165s loaded, now shifting
 

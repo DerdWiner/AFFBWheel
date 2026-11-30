@@ -36,9 +36,10 @@ void Display::begin()
 {
   #ifdef HC165_CLK_SHARED
     //shared bus (D21 = HC03 leg 11): release it high via pull-up,
-    //shiftWord() takes OUTPUT only during frames
+    //shiftWord() takes OUTPUT only during frames.
+    //plain pinMode: pinModeFast(P,INPUT_PULLUP) leaves the pin as OUTPUT
     digitalWriteFast(DISP_PIN_DATA, 1);
-    pinModeFast(DISP_PIN_DATA, INPUT_PULLUP);
+    pinMode(DISP_PIN_DATA, INPUT_PULLUP);
   #else
     pinModeFast(DISP_PIN_DATA, OUTPUT);
     digitalWriteFast(DISP_PIN_DATA, 0);
@@ -272,8 +273,9 @@ void Display::shiftWord(uint32_t highBits)
 
   #ifdef HC165_CLK_SHARED
     //release the bus for the next button scan (pull-up keeps it high)
+    //plain pinMode: pinModeFast(P,INPUT_PULLUP) leaves the pin as OUTPUT
     digitalWriteFast(DISP_PIN_DATA, 1);
-    pinModeFast(DISP_PIN_DATA, INPUT_PULLUP);
+    pinMode(DISP_PIN_DATA, INPUT_PULLUP);
   #endif
 }
 
