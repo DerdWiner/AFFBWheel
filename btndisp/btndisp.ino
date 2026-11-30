@@ -30,7 +30,9 @@ static uint32_t readChain()
 {
   uint32_t v = 0;
 
-  pinModeFast(PIN_DATA, INPUT_PULLUP); // шина принадлежит 165
+  // ВАЖНО: обычный pinMode, не pinModeFast! pinModeFast пишет V прямо в DDR
+  // бит, а INPUT_PULLUP==2 -> DDR=1, т.е. пин стал бы ВЫХОДОМ (шина ломается).
+  pinMode(PIN_DATA, INPUT_PULLUP);     // шина принадлежит 165
   digitalWriteFast(PIN_PL, HIGH);      // shift mode
 
   for (uint8_t clk = 0; clk < CLOCKS; clk++)
@@ -66,7 +68,7 @@ static void printState(uint32_t v)
 
 static void shiftOut20(void)
 {
-  pinModeFast(PIN_DATA, OUTPUT);       // шина принадлежит Arduino
+  pinMode(PIN_DATA, OUTPUT);           // шина принадлежит Arduino (обычный pinMode)
   digitalWriteFast(PIN_STB, LOW);      // NJU принимает данные
 
   for (int i = 19; i >= 0; i--)        // MSB first
