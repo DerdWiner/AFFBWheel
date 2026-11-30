@@ -987,7 +987,12 @@ void readButtons()
       i=0x80;
       do
       {
+        #ifdef HC165_BTN_ACTIVE_HIGH
+        //bench wiring: buttons sit directly on the 165 inputs, pressed = QH HIGH
+        if (digitalReadFast(HC165_PIN_DATA1))
+        #else
         if (!digitalReadFast(HC165_PIN_DATA1))
+        #endif
            d[k]|=i;
 
         digitalWriteFast(HC165_PIN_SCK, 1);

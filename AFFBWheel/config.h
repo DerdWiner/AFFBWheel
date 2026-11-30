@@ -29,6 +29,14 @@
 //(gc-sections), which frees several KB. Keep undefined for the real wheel.
 //#define WHEELTEST
 
+//Bench wiring: use the same Arduino pins as the bench test sketches
+//(btntest/displaytest/btndisp): SCK/DISP_CLK=15, PL=3, shared DATA=2,
+//STB=6; buttons wired straight to 165 outputs so pressed = QH HIGH
+//(no HC03 inverter), all 24 chain inputs wired (no floating mask);
+//AS5600 I2C moved to 4/5 because 2/3 are taken by the bus.
+//Comment out when flashing the real v7 wheel board.
+#define BENCH_WIRING
+
 //Release build for the real wheel: drops the serial console (processSerial,
 //the Print machinery and all its format strings) from the link to free
 //space for HID/FFB. The USB CDC interface itself stays but is silent.
@@ -288,6 +296,27 @@
   #define DISP_PIN_DATA HC165_PIN_DATA1 //display DATA shares the button data bus (v7 map)
   #ifndef HC165_PIN_PL
     #error "config.h: factory wheel buttons need HC165_PIN_PL wired to HC03 leg 13"
+  #endif
+
+  #ifdef BENCH_WIRING
+    //bench: same pins as the test sketches - shared CLK=15, DATA=2,
+    //PL=3, STB stays 6. Buttons sit directly on 165 outputs:
+    //pressed = QH HIGH (HC165_BTN_ACTIVE_HIGH flips the scan condition),
+    //the whole 24-bit chain is wired so no unwired-input mask.
+    #undef DISP_PIN_CLK
+    #define DISP_PIN_CLK 15          //HC165_PIN_SCK follows it (shared wire)
+    #undef HC165_PIN_DATA1
+    #define HC165_PIN_DATA1 2
+    #undef HC165_PIN_PL
+    #define HC165_PIN_PL 3
+    #undef HC165_BTN_UNUSED
+    #define HC165_BTN_UNUSED 0x00000000u
+    #define HC165_BTN_ACTIVE_HIGH
+    //AS5600 clears 2/3:
+    #undef I2C_PIN_SDA
+    #define I2C_PIN_SDA 4
+    #undef I2C_PIN_SCL
+    #define I2C_PIN_SCL 5
   #endif
 #endif
 
