@@ -29,6 +29,21 @@
 
 static uint32_t fBad = 0;        // биты кадра, не дошедшие до линии
 static unsigned long tDiag = 0;  // throttling диагностики
+static uint8_t mode = 3;         // 1=скан, 2=кадры, 3=оба (команды '1','2','3')
+
+void serialEvent()
+{
+  while (Serial.available())
+  {
+    char c = (char)Serial.read();
+    if (c == '1' || c == '2' || c == '3')
+    {
+      mode = (uint8_t)(c - '0');
+      Serial.print(F("MODE "));
+      Serial.println(mode);
+    }
+  }
+}
 
 // массив как в displaytest: 0 = сегмент горит (активные низкие выходы NJU)
 bool myarr[20] = {1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1};
@@ -99,14 +114,14 @@ static void shiftOut20(void)
       digitalWriteFast(PIN_DATA, HIGH);
     }
 
-    // read-back: PIN-регистр = реальный уровень; фолк = линия НЕ равна
-    // записанному (т.е. равна противоположному)
-    if (digitalReadFast(PIN_DATA) == (myarr[i] ? HIGH : LOW))
-      fBad |= (1UL << i);
-
     digitalWriteFast(PIN_SCK, HIGH);
     delayMicroseconds(1);
     digitalWriteFast(PIN_SCK, LOW);
+
+    // read-back сразу ПОСЛЕ фронта CLK: ровно в этот миг NJU сэмплирует
+    // линию; фолк = линия равна противоположному записанному
+    if (digitalReadFast(PIN_DATA) == (myarr[i] ? HIGH : LOW))
+      fBad |= (1UL << i);
   }
 
   digitalWriteFast(PIN_STB, HIGH);     // строб: 20 бит на выходы OUT1-OUT20
@@ -139,7 +154,8 @@ void setup()
   Serial.println("btndisp: 3x165 + NJU3718, shared bus DATA=2 CLK=15, PL=3 STB=6");
   Serial.println("buttons: 1 = pressed (HIGH=pressed), print on change only");
   Serial.println("order: #1 (closest to DATA) #2 #3 ; QH QG QF QE QD QC QB QA");
-  Serial.println("display: myarr frame every 200 ms");
+  Serial.println("display: myarr frame every 200 ms + bus read-back at CLK edge");
+  Serial.println("MODES: send '1'=scan only, '2'=display frames only, '3'=both");
   Serial.println("----------------------------------------------------------------");
   printState(readChain());
   shiftOut20();                        // baseline на экране
@@ -151,17 +167,20 @@ void loop()
   static bool first = true;
   static unsigned long tDisp = 0;
 
-  uint32_t v = readChain();
-  if (first || v != last)
+  if (mode == 1 || mode == 3)          // скан кнопок
   {
-    first = false;
-    last = v;
-    Serial.print(millis());
-    Serial.print("  ");
-    printState(v);
+    uint32_t v = readChain();
+    if (first || v != last)
+    {
+      first = false;
+      last = v;
+      Serial.print(millis());
+      Serial.print("  ");
+      printState(v);
+    }
   }
 
-  if (millis() - tDisp >= 200)         // экран: кадр каждые 200 мс
+  if (mode >= 2 && millis() - tDisp >= 200)  // экран: кадр каждые 200 мс
   {
     tDisp = millis();
     shiftOut20();
