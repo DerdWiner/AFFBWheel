@@ -10,7 +10,8 @@
 //   DATA1 = 2
 //
 // Scan protocol same as stock: PL high -> 24x (read DATA1, pulse SCK
-// high->low) -> PL low (165s stay loaded). DATA line LOW = pressed.
+// high->low) -> PL low (165s stay loaded). INVERTED convention: DATA line
+// HIGH = pressed.
 //
 // Print order per chip: QH QG QF QE QD QC QB QA (165 pins 14,13,12,11,6,5,4,3);
 // the chip closest to the DATA pin prints first.
@@ -34,7 +35,7 @@ static uint32_t readChain()
   for (uint8_t clk = 0; clk < CLOCKS; clk++)
   {
     v <<= 1;
-    if (!digitalReadFast(PIN_DATA1))   // LOW = pressed
+    if (digitalReadFast(PIN_DATA1))    // INVERTED: HIGH = pressed
       v |= 1;
     digitalWriteFast(PIN_SCK, HIGH);
     digitalWriteFast(PIN_SCK, LOW);
