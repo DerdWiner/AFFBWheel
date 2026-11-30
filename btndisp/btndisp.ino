@@ -1,22 +1,31 @@
-// btndisp.ino - btntest + displaytest вместе: 3x74HC165 (кнопки) + NJU3718 (экран)
-// на общей шине, по образцу схемы v7:
-//   DATA = 2   общий: QH чипа #1 <- и одновременно выход Arduino в NJU DATA;
-//                направление переключается между кадрами (как HC03 gate4 в v7)
-//   CLK  = 15  общий: SCK всех 165 + CLK NJU3718 (оба видят одни импульсы)
-//   PL   = 3   SH/LD 165: LOW = загружены (так и висит между сканами, поэтому
-//                20 тактов дисплейного кадра для 165 безвредны)
-//   STB  = 6   защёлка NJU: HIGH в простое, поэтому 24 такта скана кнопок
-//                для NJU безвредны - выходы обновляются только по стробу
+// btndisp.ino - btndisp + displaytest вместе: 3x74HC165 (кнопки) + NJU3718 (экран)
+//
+// ВАЖНО (почему DATA больше не общая): QH чипа #1 - push-pull выход, у него
+// нет разрешающего входа, как у HC03 gate4 на плате v7. При общей wire-линии
+// он во время дисплей-кадра дерется с Arduino (незажатые кнопки держат QH1=LOW
+// и давят все HIGH-биты кадра -> экран игнорирует myarr, "горят все").
+// На v7 этот конфликт решает открытый сток gate4 (при PL=LOW он отключен),
+// на стенде буфера нет -> DATA дисплея выделена отдельным пином.
+//
+//   DATA = 2   только 165: QH чипа #1 (вход, всегда INPUT_PULLUP)
+//   DDISP= 21  только NJU DATA (выход Arduino) - ОДНА ПРОВОЛОКА перетыкается
+//              с общей шины на пин 21
+//   CLK  = 15  общий: SCK всех 165 + CLK NJU3718
+//              (PL=LOW между сканами -> 165 игнорируют такты кадра;
+//               STB=HIGH между кадрами -> NJU игнорирует такты скана)
+//   PL   = 3   SH/LD 165
+//   STB  = 6   защёлка NJU
 //
 // Кнопки: 24 бита цепочки #1<-#2<-#3, полярность ИНВЕРТИРОВАНА (HIGH = нажата),
-// печать строки только при изменении. Экран: тот же "бегущий огонь" из
-// displaytest.ino (паттерн myarr, кадр каждые 200 мс).
+// печать строки только при изменении. Экран: тот же паттерн myarr из
+// displaytest.ino, кадр каждые 200 мс.
 
 #include <digitalWriteFast.h>
 
 #define PIN_SCK   15   // общий CLK: 165 + NJU
 #define PIN_PL    3    // SH/LD 165
-#define PIN_DATA  2    // общий DATA: 165 QH#1 / NJU DATA
+#define PIN_DATA  2    // вход: QH чипа #1 (только 165)
+#define PIN_DDISP 21   // выход: DATA NJU3718 (отдельный!)
 #define PIN_STB   6    // защёлка NJU
 
 #define CHAIN     3
@@ -30,9 +39,6 @@ static uint32_t readChain()
 {
   uint32_t v = 0;
 
-  // ВАЖНО: обычный pinMode, не pinModeFast! pinModeFast пишет V прямо в DDR
-  // бит, а INPUT_PULLUP==2 -> DDR=1, т.е. пин стал бы ВЫХОДОМ (шина ломается).
-  pinMode(PIN_DATA, INPUT_PULLUP);     // шина принадлежит 165
   digitalWriteFast(PIN_PL, HIGH);      // shift mode
 
   for (uint8_t clk = 0; clk < CLOCKS; clk++)
@@ -68,7 +74,6 @@ static void printState(uint32_t v)
 
 static void shiftOut20(void)
 {
-  pinMode(PIN_DATA, OUTPUT);           // шина принадлежит Arduino (обычный pinMode)
   digitalWriteFast(PIN_STB, LOW);      // NJU принимает данные
 
   for (int i = 19; i >= 0; i--)        // MSB first
@@ -77,11 +82,11 @@ static void shiftOut20(void)
     // скобки обязательны: макрос сам раскрывается в if/else
     if (myarr[i])
     {
-      digitalWriteFast(PIN_DATA, LOW);
+      digitalWriteFast(PIN_DDISP, LOW);
     }
     else
     {
-      digitalWriteFast(PIN_DATA, HIGH);
+      digitalWriteFast(PIN_DDISP, HIGH);
     }
     digitalWriteFast(PIN_SCK, HIGH);
     delayMicroseconds(1);
@@ -103,13 +108,15 @@ void setup()
   digitalWrite(PIN_PL, LOW);           // 165 загружены до первого скана
   pinMode(PIN_STB, OUTPUT);
   digitalWrite(PIN_STB, HIGH);         // выходы NJU залатчены
-  pinMode(PIN_DATA, INPUT_PULLUP);
+  pinMode(PIN_DATA, INPUT_PULLUP);     // навсегда вход (165 ведет шину)
+  pinMode(PIN_DDISP, OUTPUT);
+  digitalWrite(PIN_DDISP, HIGH);       // NJU idle: все выходы неактивны
 
   Serial.println();
-  Serial.println("btndisp: 3x165 + NJU3718, shared bus DATA=2 CLK=15, PL=3 STB=6");
+  Serial.println("btndisp: 3x165 + NJU3718; DATA(btn)=2, DDISP=21, CLK=15, PL=3, STB=6");
   Serial.println("buttons: 1 = pressed (HIGH=pressed), print on change only");
   Serial.println("order: #1 (closest to DATA) #2 #3 ; QH QG QF QE QD QC QB QA");
-  Serial.println("display: myarr frame every 200 ms");
+  Serial.println("display: myarr frame every 200 ms (NJU DATA -> pin 21!)");
   Serial.println("----------------------------------------------------------------");
   printState(readChain());
   shiftOut20();                        // baseline на экране
