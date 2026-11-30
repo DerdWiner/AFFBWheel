@@ -31,14 +31,14 @@
 
 static uint32_t fBad = 0;        // биты кадра, не дошедшие до линии
 static unsigned long tDiag = 0;  // throttling диагностики
-static uint8_t mode = 3;         // 1=скан, 2=кадры, 3=оба (команды '1','2','3')
+static uint8_t mode = 3;         // 1..5, команды '1'..'5' из консоли
 
 static void pollCmd()
 {
   while (Serial.available())
   {
     char c = (char)Serial.read();
-    if (c == '1' || c == '2' || c == '3')
+    if (c >= '1' && c <= '5')
     {
       mode = (uint8_t)(c - '0');
       Serial.print(F("MODE "));
@@ -124,9 +124,20 @@ static void shiftOut20(void)
       fBad |= (1UL << i);
   }
 
-  digitalWriteFast(PIN_STB, LOW);      // строб HIGH->LOW: регистр(myarr) -> защелка
-  delayMicroseconds(2);                // тактов в этом окне нет
-  digitalWriteFast(PIN_STB, HIGH);     // LOW->HIGH: выход заморожен на myarr
+  // строб по режиму: 4 = БЕЗ строба (STB все время HIGH - если экран все
+  // равно обновится, линия STB до чипа не доходит);
+  // 5 = строб без возврата в HIGH (STB остается LOW)
+  if (mode == 4)
+  {
+    // намеренно ничего: переноса регистра в защелку не происходит
+  }
+  else
+  {
+    digitalWriteFast(PIN_STB, LOW);    // строб HIGH->LOW: регистр(myarr) -> защелка
+    delayMicroseconds(2);              // тактов в этом окне нет
+    if (mode != 5)
+      digitalWriteFast(PIN_STB, HIGH); // LOW->HIGH: выход заморожен на myarr
+  }
 
   if (fBad && millis() - tDiag > 1000) // не чаще раза в секунду
   {
@@ -157,7 +168,7 @@ void setup()
   Serial.println("buttons: 1 = pressed (HIGH=pressed), print on change only");
   Serial.println("order: #1 (closest to DATA) #2 #3 ; QH QG QF QE QD QC QB QA");
   Serial.println("display: myarr frame every 200 ms + bus read-back at CLK edge");
-  Serial.println("MODES: send '1'=scan only, '2'=display frames only, '3'=both");
+  Serial.println("MODES: '1'=scan '2'=frames '3'=both '4'=frames NO strobe '5'=frames, STB stays LOW");
   Serial.println("----------------------------------------------------------------");
   printState(readChain());
   shiftOut20();                        // baseline на экране
