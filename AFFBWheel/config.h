@@ -333,6 +333,19 @@
 //with `dispdigit <1..7> <bit>`, then keep the result here:
 #define DISP_DIGIT_BITS  {11, 10, 8, 15, 14, 13, 12}
 
+#ifdef BENCH_WIRING
+  //bench displays, verified empirically by displaytest/btndisp ("9." from
+  //myarr): segments a..dp are word bits 19..12 (outputs P20..P13, MSB end),
+  //digit commons: "11"=bit8, "12"=bit9, "13"=bit11, "21"=bit4, "22"=bit5,
+  //"23"=bit6, "24"=bit7, and they turn ON with a HIGH output (myarr keeps
+  //all of them 1 and every display is lit at once).
+  #undef DISP_SEG_BITS
+  #define DISP_SEG_BITS    {19, 18, 17, 16, 15, 14, 13, 12}
+  #undef DISP_DIGIT_BITS
+  #define DISP_DIGIT_BITS  {8, 9, 11, 4, 5, 6, 7}
+  #define DISP_DIGIT_ACTIVE_HIGH
+#endif
+
 //uncomment if the digit switches turn on with a HIGH chip output
 //(source followers); default is active-LOW like the segments
 //#define DISP_DIGIT_ACTIVE_HIGH
