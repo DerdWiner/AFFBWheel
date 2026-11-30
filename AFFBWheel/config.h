@@ -27,7 +27,7 @@
 //Bench test build of the wheel PCB: buttons, NJU3718 display and the serial
 //console only. HID/FFB wiring is not called and drops out of the link
 //(gc-sections), which frees several KB. Keep undefined for the real wheel.
-//#define WHEELTEST
+#define WHEELTEST
 
 //Bench wiring: use the same Arduino pins as the bench test sketches
 //(btntest/displaytest/btndisp): SCK/DISP_CLK=15, PL=3, shared DATA=2,
