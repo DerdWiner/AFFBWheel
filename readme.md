@@ -745,32 +745,32 @@ Configuration in config.h:
 
 ### Seven-segment displays (NJU3718)
 
-Five seven-segment digits driven through one NJU3718 20-bit serial-to-parallel converter, **multiplexed**: all identical segments of the five digits share 8 chip outputs (a,b,c,d,e,f,g,dp), and the digits are enabled one at a time through 5 more outputs (transistor switches). The main loop latches one digit per pass, so a digit dwells for one loop period and the full frame refreshes at 100..400 Hz.
+Seven seven-segment digits of the factory wheel driven through one NJU3718 20-bit serial-to-parallel converter, **multiplexed**: all identical segments share 8 chip outputs (a,b,c,d,e,f,g,dp), and the digits are enabled one at a time through 7 more outputs (transistor switches). Top row: three single digits (panel labels 11,12,13); bottom row: four (21,22,23,24). The digits switch on a timer: one digit per `DISP_MUX_PERIOD_MS` slot (1 ms by default), a full frame takes ~7 ms (~143 Hz per digit); the displayed content is re-rendered every `DISP_UPDATE_PERIOD` (50 ms).
 
 To enable, uncomment `#define DISPLAY_NJU3718` in config.h.
 
 Wiring:
-- DATA/CLK/STB of the chip to Arduino pins `DISP_PIN_DATA/DISP_PIN_CLK/DISP_PIN_STB` (2, 3, 4 by default, as in the factory test script; these must not clash with button shift-register pins, the config check reports conflicts).
-- CLR only if actually wired: uncomment `#define DISP_PIN_CLR`.
+- on the factory wheel board (`BENCH_WIRING` in config.h, the current default) the display SHARES the button bus: DATA = D2 (the same wire as the button data line, through HC03 gate4 - there is no separate DATA wire), CLK = D15 (shared SCK of all three 74HC165s and the NJU3718), STB = D6; button PL = D3. On other boards use standalone `DISP_PIN_DATA/DISP_PIN_CLK/DISP_PIN_STB` pins; they must not clash with the button pins (the config check reports conflicts).
+- CLR only if actually wired (on the wheel board CLR is tied to VCC - leave `#define DISP_PIN_CLR` commented out).
 - each segment needs a current limiting resistor (220..470 ohm). Decoupling capacitors on the chip are recommended (see [Decoupling](#decoupling)).
-- the chip outputs are used active-low for segments (the chip sinks segment current); for digit switches that turn on with a HIGH output uncomment `#define DISP_DIGIT_ACTIVE_HIGH`.
+- the chip outputs are used active-low for segments (the chip sinks segment current); on the wheel board the digit commons are active-LOW too - leave `#define DISP_DIGIT_ACTIVE_HIGH` commented out (uncomment it only for digit switches that turn on with a HIGH output).
 
-Output mapping is configurable: `DISP_SEG_BITS` (chip bits for segments a..dp) and `DISP_DIGIT_BITS` (chip bits for digits 1..5, left to right) in config.h. To find the mapping on a real wheel without reflashing:
+Output mapping is configurable: `DISP_SEG_BITS` (chip bits for segments a..dp) and `DISP_DIGIT_BITS` (chip bits for digits 1..7: 1..3 top row left to right, 4..7 bottom row) in config.h. To find the mapping on a real wheel without reflashing:
 
 - `dispprobe <0..19>` - hold one chip output active (lit): look at the panel and note what it drives.
 - `dispprobe off` - leave probe mode.
 - `dispseg <0..7> <bit>` - remap segment (0=a,1=b,2=c,3=d,4=e,5=f,6=g,7=dp) to a chip bit.
-- `dispdigit <1..5> <bit>` - remap a digit (1=leftmost) to a chip bit.
+- `dispdigit <1..7> <bit>` - remap a digit (1=top-left) to a chip bit.
 
 Put the final numbers into `DISP_SEG_BITS` / `DISP_DIGIT_BITS`.
 
 By default, displays show wheel angle in degrees (`DISP_SRC_DEFAULT` in config.h). Commands:
 
 - `dispmap <0..8>` - select what to show: 0-off, 1-wheel angle (degrees), 2-FFB force, 3-wheel velocity, 4-wheel acceleration, 5/6/7-accelerator/brake/clutch (%), 8-loops per second.
-- `dispnum <value>` - show a number, -9999..99999 (manual mode; automatic updates stop).
-- `disp <1..5> <char>` - set a single digit to 0-9 or a letter (A,b,C,d,E,F,H,J,L,n,o,P,r,S,t,u,U,y,-).
+- `dispnum <value>` - show a number, -999999..9999999 (manual mode; automatic updates stop).
+- `disp <1..7> <char>` - set a single digit to 0-9 or '-'. Letters are not supported by the current firmware.
 
-For game telemetry (speed, RPM, gear - the wheel itself cannot see these), any PC application that can send serial lines can drive the displays, e.g. SimHub with a custom serial plugin sending `dispnum <value>` at 20-30 Hz over the existing serial connection.
+For game telemetry (speed, RPM, gear - the wheel itself cannot see these), any PC application that can send serial lines can drive the displays, e.g. SimHub with a custom serial plugin sending `dispnum <value>` at 20-30 Hz over the existing serial connection (serial baud is 2000000).
 
 ### Auto find range and center.
 
